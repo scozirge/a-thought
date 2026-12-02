@@ -224,8 +224,6 @@ function scene(){
   world.classList.toggle("local-shadow",Boolean(shadow));
   if(shadow)for(const key of ["x","y","rx","ry"])world.style.setProperty("--shade-"+key,shadow[key]+"%");
   world.classList.toggle("moonlit",!inWing&&state.wall===2);
-  // Keep the cabinet frame visible even when its recessed shelf is pitch dark.
-  $("#shade").style.clipPath=shadow?.clip||"";
   $("#shade").hidden=!searchable();
   const floor=$("#moon-projection"),projected=hasMoonlight();
   floor.toggleAttribute("hidden",!projected);

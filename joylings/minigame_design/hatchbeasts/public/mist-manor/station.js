@@ -1,10 +1,8 @@
 (function closedStation(){
 "use strict";
-const cubbyCorners=[[18.7,20.7],[29.6,23.3],[29.6,32.9],[18.7,34]];
-const cubbyMouth="M"+cubbyCorners.map(point=>point.join(" ")).join("L")+"Z";
-const cubbyClip="polygon("+cubbyCorners.map(([x,y])=>x+"% "+y+"%").join(",")+")";
+const cubbyMouth="M18.7 20.7 29.6 23.3 29.6 32.9 18.7 34Z";
 const rooms={
-  dispatch:{name:"渡務室",asset:"lock-office",back:"shore",backName:"回站坪",alt:"褪色的簿冊攤在破票窗前，左牆的木櫃敞著一格，黃銅轉盤嵌在座椅背後。",shadow:{x:24.7,y:29.2,rx:10,ry:13,object:"loosePatch",clip:cubbyClip}},
+  dispatch:{name:"渡務室",asset:"lock-office",back:"shore",backName:"回站坪",alt:"褪色的簿冊攤在破票窗前，左牆的木櫃敞著一格，黃銅轉盤嵌在座椅背後。",shadow:{x:24.2,y:27.9,rx:6.4,ry:7.3,object:"loosePatch"}},
   winch:{name:"絞盤房",asset:"lock-engine",back:"shore",backName:"回站坪",alt:"銅板和三根桿分列兩側，一道鐵柵封住後門。"},
   outfall:{name:"閘外霧巷",asset:"lock-alley",alt:"穿過抬起的鐵柵，濕巷裡一行足印通往霧中。"}
 };
