@@ -56,7 +56,7 @@ function ticketStrip(){
   return '<div class="ticket-stamps" role="img" aria-label="船票的三枚戳印，依序是蘆葦、石橋、白鷺">'+itinerary.map(n=>'<i>'+mark(ports[n])+'</i>').join('<b>·</b>')+'</div>';
 }
 function objects(room,target,w){
-  if(room==="river")return target("chart","攤開船頭的航圖","M35 91l19-5 14 5-19 6Z")+target("signal","觀察河岸上的燈影","M22 64q9-5 23-3l2 5-24 3Z",'<g pointer-events="none" fill="none" stroke="#ebd8a4" stroke-width=".2" opacity=".82"><path d="M26 65q4 1 9-.4m-12 1.5q9 1.6 16-1m-11-1.4 4-.4"/></g>');
+  if(room==="river")return target("chart","攤開船頭的航圖","M49.05 84.01 54.67 82.35 59.55 80.99 63.28 87.68 63.39 88.28 56.72 90.12 51.11 91.42Z")+target("signal","觀察河岸上的燈影","M22 64q9-5 23-3l2 5-24 3Z",'<g pointer-events="none" fill="none" stroke="#ebd8a4" stroke-width=".2" opacity=".82"><path d="M26 65q4 1 9-.4m-12 1.5q9 1.6 16-1m-11-1.4 4-.4"/></g>');
   if(room==="bellTower")return target("signal","看窗外的岸燈","M9.4 62.4V33.5Q9 23.2 17 18Q23 15.5 28 22Q31.9 27 31.9 34V62Z")+target("reflection","查看倒影盤","M42.7 53Q43 50 45 49V36L46.3 32.6 48 35.5H56.4Q62.5 25.8 68.4 35.2H79L80 32.5 81 35.7V49Q84 51.4 83 54.9Q82 61 63 61.6Q45.7 61.4 42.7 55.3Z");
   return window.ManorWillow.objects(room,target,w);
 }
@@ -76,8 +76,8 @@ function chartPanel(v){
 // Bit 0 reflects vertically, bit 1 horizontally. The waterline changes only the vertical axis.
 const lamps=[
   {name:"魚",col:2,far:true,face:0,color:"#f2bd81",path:'<path d="m3 9 6 3q7-8 16-1l3 4-3 3q-8 4-16-1l-6 4 2-7Z"/><path d="m12 10 4-6 3 5"/><circle cx="22" cy="13" r="1.5" class="carve"/>'},
-  {name:"鷺",col:0,far:false,face:2,color:"#e1dcc5",path:'<path d="m3 17 7-1q8 1 9-5l1-6q1-4 5-2l4 2-6 1v7q0 10-13 9Z"/><path d="m13 21-2 6m6-6 1 6" fill="none"/><circle cx="23" cy="4" r=".8" class="carve"/>'},
-  {name:"葉",col:1,far:true,face:3,color:"#a9d297",path:'<path d="M4 25q6-5 5-9Q8 3 28 4q-1 15-14 15l-4-1Z"/><path class="vein" d="m9 19 14-11m-8 8 1-6m3 3 4-.5"/>'}
+  {name:"白鷺",col:0,far:false,face:2,color:"#e1dcc5",path:'<path d="m3 17 7-1q8 1 9-5l1-6q1-4 5-2l4 2-6 1v7q0 10-13 9Z"/><path d="m13 21-2 6m6-6 1 6" fill="none"/><circle cx="23" cy="4" r=".8" class="carve"/>'},
+  {name:"葉子",col:1,far:true,face:3,color:"#a9d297",path:'<path d="M4 25q6-5 5-9Q8 3 28 4q-1 15-14 15l-4-1Z"/><path class="vein" d="m9 19 14-11m-8 8 1-6m3 3 4-.5"/>'}
 ];
 const mirrorCell=l=>l.col+(l.far?3:0),initialFaces=[2,0,3];
 function newReflection(){return {cells:[null,null,null],faces:initialFaces.slice(),pick:0};}
@@ -89,7 +89,14 @@ function restoreReflection(s){
   if(Array.isArray(s.faces)&&s.faces.length===3&&s.faces.every(n=>[0,1,2,3].includes(n)))r.faces=s.faces.slice();
   if([0,1,2].includes(s.pick))r.pick=s.pick;return r;
 }
-const mirrored=r=>lamps.every((l,i)=>r.cells[i]===mirrorCell(l)&&r.faces[i]===(l.face^1));
+function reflectionIssue(r){
+  if(r.cells.includes(null))return "我還有倒影沒放進水裡。";
+  if(lamps.some((l,i)=>r.cells[i]%3!==l.col))return "有個倒影跑到旁邊了。我再對一下左右位置。";
+  if(lamps.some((l,i)=>r.cells[i]!==mirrorCell(l)))return "離水面越遠的吊飾，倒影也要離水面越遠。";
+  if(lamps.some((l,i)=>r.faces[i]!==(l.face^1)))return "位置對了。我再看看倒影該往哪邊翻。";
+  return "";
+}
+const mirrored=r=>reflectionIssue(r)==="";
 function adjust(r,type,n){
   if(type==="pick"&&[0,1,2].includes(n))r.pick=n;
   if(type==="flip"&&[1,2].includes(n))r.faces[r.pick]^=n;
@@ -103,19 +110,38 @@ function lampArt(i,face){
   return `<svg class="shore-lamp" viewBox="0 0 32 30" aria-hidden="true" style="--lamp:${l.color}"><g transform="translate(16 15) scale(${sx} ${sy}) translate(-16 -15)">${l.path}</g></svg>`;
 }
 const faceLabel=n=>["原向","上下翻","左右翻","上下及左右翻"][n];
-function bankRow(){
-  return `<div class="reflection-bank" role="img" aria-label="${lamps.map(l=>l.name+"在"+["左","中","右"][l.col]+(l.far?"欄高處":"欄低處")+"，"+faceLabel(l.face)).join("。")}">${lamps.map((l,i)=>`<span style="grid-column:${l.col+1};grid-row:${l.far?1:2}">${lampArt(i,l.face)}</span>`).join("")}</div>`;
+function bankRow(r,canPick=false){
+  const pieces=lamps.map((l,i)=>{
+    const position=`style="grid-column:${l.col+1};grid-row:${l.far?1:2}"`;
+    const art=`<span class="charm-face">${lampArt(i,l.face)}</span>`;
+    if(!canPick)return `<span class="bank-charm${l.far?"":" low"}" ${position}>${art}</span>`;
+    return `<button type="button" class="bank-charm${l.far?"":" low"}" ${position} data-ref-pick="${i}" aria-pressed="${r.pick===i}" aria-label="選${l.name}的倒影">${art}</button>`;
+  }).join("");
+  const bankLabel=lamps.map(l=>l.name+"在"+["左","中","右"][l.col]+"邊"+(l.far?"高處":"低處")+"，"+faceLabel(l.face)).join("。");
+  return `<div class="reflection-bank" role="${canPick?"group":"img"}" aria-label="岸上的吊飾。${bankLabel}">${pieces}</div>`;
 }
+const waterline='<div class="waterline"><span>水面</span></div>';
 function riverWindow(){
-  return `<div class="reflect-window">${bankRow()}<div class="waterline">水面</div><div class="mist-water"></div></div>`;
+  return `<div class="reflect-window">${bankRow()}${waterline}<div class="mist-water"></div></div>`;
 }
 function reflectPanel(r,solved,practice=false){
   const pools=Array.from({length:6},(_,n)=>{
-    const i=r.cells.indexOf(n);
-    return `<button data-ref-place="${n}" class="pool-cell${i===r.pick?" active":""}" aria-label="${["左","中","右"][n%3]}欄，${n<3?"近水面":"深處"}，${i<0?"空位":lamps[i].name+"，"+faceLabel(r.faces[i])}" ${solved?"disabled":""}>${i<0?"<i></i>":lampArt(i,r.faces[i])}</button>`;
+    const i=r.cells.indexOf(n),spot=["左","中","右"][n%3]+"邊，"+(n<3?"靠近水面":"遠離水面");
+    const label=spot+"，"+(i<0?"空水紋":lamps[i].name+"的倒影，"+faceLabel(r.faces[i]));
+    return `<button type="button" data-ref-place="${n}" class="pool-cell${i===r.pick&&!solved?" active":""}" aria-label="${label}" ${solved?"disabled":""}>
+      <span class="water-ring" aria-hidden="true"></span>${i<0?"":lampArt(i,r.faces[i])}</button>`;
   }).join("");
-  const tray=lamps.map((l,i)=>`<button data-ref-pick="${i}" aria-pressed="${r.pick===i}" aria-label="選${l.name}，${faceLabel(r.faces[i])}">${lampArt(i,r.faces[i])}</button>`).join("");
-  return `<div class="reflect-case">${bankRow()}<div class="waterline">水面</div><div class="reflection-pool">${pools}</div></div>${solved?`<p class="caption">我望向對岸，燈亮了。</p><button class="voyage-tool" data-voyage="${practice?"leaveStudy":"land"}">${practice?"收起":"靠岸"}</button>`:`<div class="reflect-tray">${tray}</div><div class="reflect-tools"><button data-ref-flip="1">↕ 上下翻</button><button data-ref-flip="2">↔ 左右翻</button><button data-voyage="align" ${r.cells.includes(null)?"disabled":""}>對照</button></div>`}`;
+  const board=`<div class="reflect-case">${bankRow(r,!solved)}${waterline}<div class="reflection-pool" role="group" aria-label="水中的倒影">${pools}</div></div>`;
+  if(solved)return board+`<p class="reflect-prompt">我望向對岸，燈亮了。</p><button class="voyage-tool" data-voyage="${practice?"leaveStudy":"land"}">${practice?"收起":"靠岸"}</button>`;
+  const pick=lamps[r.pick].name;
+  const prompt=r.cells.every(n=>n===null)?"點岸上的吊飾，再點水紋放倒影。":r.cells[r.pick]===null?`點水紋，放下${pick}的倒影。`:r.cells.includes(null)?"翻好倒影，再選下一個吊飾。":"看看倒影的方向，再按「對照」。";
+  return `<div class="reflect-game">${board}<div class="reflect-controls">
+    <p class="reflect-prompt">${prompt}</p>
+    <div class="reflect-tools" role="group" aria-label="調整${pick}的倒影">
+      <span class="shadow-piece" role="img" aria-label="${pick}影，${faceLabel(r.faces[r.pick])}">${lampArt(r.pick,r.faces[r.pick])}<span>${pick}影</span></span>
+      <button data-ref-flip="1" aria-label="上下翻轉${pick}的倒影">上下翻</button><button data-ref-flip="2" aria-label="左右翻轉${pick}的倒影">左右翻</button>
+      <button data-voyage="align" ${r.cells.includes(null)?"disabled":""}>對照</button>
+    </div></div></div>`;
 }
 function panel(id,v){
   if(id==="chart")return chartPanel(v);
@@ -123,5 +149,5 @@ function panel(id,v){
   if(id==="reflection")return reflectPanel(v.reflection,v.answered);
   return window.ManorWillow.panel(id,v.willow);
 }
-window.ManorBeacon={rooms,names,hints,fresh,restore,advance,objects,ticketStrip,panel,newReflection,adjust,mirrored,reflectPanel};
+window.ManorBeacon={rooms,names,hints,fresh,restore,advance,objects,ticketStrip,panel,newReflection,adjust,mirrored,reflectionIssue,reflectPanel};
 })();

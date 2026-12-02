@@ -135,7 +135,10 @@ function adjust(w,id,b){
   if(id==="coupler"&&a==="turn"&&!m.released){m.angle=(m.angle+1)%4;return m.angle===releaseAngle?"我摸到圓銷滑進缺口了。":"我轉動鐵盤，圓銷滑過盤沿。";}
   if(id==="governor"&&a==="release"){
     const stop=brakeStop(w);
-    if(stop==="cable")return "我拉了把手，通往側閘的鋼索還鬆著。";
+    if(stop==="cable"){
+      const status=balanced(m)?"拉桿對了。":"鋼索還鬆著。";
+      return status+(w.sewn?"我得去側閘，用紙鳶勾住拉環。":"我要補好紙鳶，去側閘勾住拉環。");
+    }
     if(stop==="pin")return "我扳到一半，圓銷頂住了。兩道刻線還錯開著。";
     if(stop==="pressure")return "我扳不下去。三根桿底下的橫栓還沒扣上。";
     m.released=true;return "我把手柄扳到底了，捲筒正把鋼索收進去。";

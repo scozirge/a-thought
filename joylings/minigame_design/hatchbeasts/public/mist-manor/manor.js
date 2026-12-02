@@ -492,7 +492,8 @@ function reflectAction(b,v){
   else if(refFlip!==undefined)beacon.adjust(v.reflection,"flip",Number(refFlip));
   else if(refPlace!==undefined)beacon.adjust(v.reflection,"place",Number(refPlace));
   else if(voyage==="align"){
-    if(!beacon.mirrored(v.reflection)){tell("我得再對一下位置和方向。","對齊失敗");return;}
+    const issue=beacon.reflectionIssue(v.reflection);
+    if(issue){tell(issue,"對齊失敗");return;}
     v.answered=true;tell("我抬頭，三盞岸燈都亮了。");
   }
 }
