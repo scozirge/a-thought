@@ -1,21 +1,20 @@
 import { verifyLessonLinks } from './verify-lesson-links.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 export function verifyH5(output, basePath) {
   const root = resolve(output);
   let references = 0;
-  function checkUrl(value) {
+  function checkUrl(value, sourceFile) {
     if (/^(data:|https?:|#)/.test(value)) return;
+    const page = sourceFile ? relative(root, sourceFile).split(sep).map(encodeURIComponent).join('/') : '';
+    const url = new URL(value, `https://classroom.test${basePath}/${page}`);
     assert.ok(
-      value.startsWith(`${basePath}/`),
+      url.origin === 'https://classroom.test' && url.pathname.startsWith(`${basePath}/`),
       `Asset is outside the H5 path: ${value}`,
     );
-    const relative = decodeURIComponent(
-      value.slice(basePath.length + 1).split(/[?#]/)[0],
-    );
-    const target = resolve(root, relative);
+    const target = resolve(root, decodeURIComponent(url.pathname.slice(basePath.length + 1)));
     assert.ok(
       target === root || target.startsWith(`${root}${sep}`),
       `Asset escapes the H5 folder: ${value}`,
@@ -38,12 +37,12 @@ export function verifyH5(output, basePath) {
         for (const match of readFileSync(file, 'utf8').matchAll(
           /(?:src|href)="([^"]+)"/g,
         ))
-          checkUrl(match[1]);
+          checkUrl(match[1], file);
       } else if (entry.name.endsWith('.css')) {
         for (const match of readFileSync(file, 'utf8').matchAll(
           /url\(["']?([^\s)"']+)["']?\)/g,
         ))
-          checkUrl(match[1]);
+          checkUrl(match[1], file);
       }
     }
   }

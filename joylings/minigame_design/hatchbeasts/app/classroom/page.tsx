@@ -1,6 +1,6 @@
-import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, FlaskConical, Gamepad2, Music2, PencilRuler, Sprout } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, FlaskConical, Flashlight, Gamepad2, Music2, PencilRuler, Sprout } from 'lucide-react';
 import { assetUrl } from '@/lib/assets';
-import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL } from '@/lib/release';
+import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL } from '@/lib/release';
 import { CourseHeader, UnitIcon } from './course-ui';
 import { activities, potionChallenges, potionRetrospective, puzzlePartyRetrospective, redBlueQuestions, units } from './course-data';
 import weaponQuestions from './red-blue-battle/weapon-questions.json';
@@ -18,6 +18,11 @@ export default function ClassroomHome() {
               遊戲<span className="crayon-underline">設計</span>
             </h1>
             <div className="catalog-actions">
+              <a className="course-button" href={MIST_MANOR_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+                <Flashlight size={20} aria-hidden="true" />
+                玩霧宅
+                <ArrowUpRight size={18} aria-hidden="true" />
+              </a>
               <a className="course-button" href={GARDEN_GUARD_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
                 <Sprout size={20} aria-hidden="true" />
                 玩小小守園隊
@@ -467,6 +472,18 @@ export default function ClassroomHome() {
             <div className="activity-content">
               <p className="catalog-question-context">照老師的圖蓋好第一關，守住城堡就能拿到一顆晶石。換手後，在下一關開始前按「升級」，點選一座塔。</p>
               <p className="catalog-question-context">先猜猜看：蟲離開火地後還會燒多久？換成震盪拳塔，同格的蟲會一起被推到哪裡？一人操作，一人盯著一隻蟲看，再把看到的結果告訴夥伴。</p>
+            </div>
+          </section>
+
+          <section className="eleventh-course" id="eleventh-course" aria-labelledby="eleventh-course-title">
+            <h2 id="eleventh-course-title">第 11 週課程</h2>
+            <a className="unit-card card-blue" href={MIST_MANOR_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+              <span className="unit-icon tint-blue"><Flashlight size={28} aria-hidden="true" /></span>
+              <span className="sixth-game-copy"><span className="unit-title">霧宅・密室逃脫</span><span className="unit-meta">從雨夜書房出發，找出逃離老宅的路</span></span>
+              <ArrowUpRight size={22} aria-hidden="true" />
+            </a>
+            <div className="activity-content">
+              <p className="catalog-question-context">一人找線索，一人記住它出現的位置。每走進一個新房間就換手，看看先前找到的線索能用在哪裡。</p>
             </div>
           </section>
 

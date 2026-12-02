@@ -7,6 +7,7 @@ export function verifyLessonLinks(html) {
     ['eighth-course', '第 8 週課程', 'https://scozirge.github.io/little-engineer/'],
     ['ninth-course', '第 9 週課程', 'https://scozirge.github.io/a-thought/garden-guard/'],
     ['tenth-course', '第 10 週課程', 'https://scozirge.github.io/a-thought/garden-guard/'],
+    ['eleventh-course', '第 11 週課程', 'https://scozirge.github.io/mist-manor/'],
   ];
   let previous = -1;
   for (const [id, heading, url] of weeks) {

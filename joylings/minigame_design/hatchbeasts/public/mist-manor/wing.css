@@ -1,0 +1,60 @@
+.local-shadow #shade{
+  mask-image:radial-gradient(ellipse var(--shade-rx) var(--shade-ry) at var(--shade-x) var(--shade-y),#000 0 65%,#000e 76%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse var(--shade-rx) var(--shade-ry) at var(--shade-x) var(--shade-y),#000 0 65%,#000e 76%,transparent 100%);
+}
+.wing-instrument,.clock-case,.rubbing,.gate-perch{width:min(100%,390px);margin:5px auto 8px;position:relative;color:#ead7ab}
+.wing-instrument,.clock-case,.gate-perch{background:radial-gradient(ellipse at 45% 18%,#536451,#25392d);border:3px ridge #aa8e61;border-radius:19px;padding:9px}
+.balance-machine{position:relative;width:100%;isolation:isolate}
+.balance-machine>svg{width:100%;height:auto}
+.balance-machine .pan-select{position:absolute;transform:translate(-50%,-50%);width:27%;height:39%;min-height:35px;border-radius:50%;background:transparent;border:1px dashed transparent}
+.balance-machine .pan-select[aria-pressed=true]{border-color:#efcd84;box-shadow:0 0 6px #efc57044}
+.wing-tray,.clock-hooks{display:flex;align-items:center;justify-content:center;gap:clamp(4px,2vw,12px)}
+.wing-tray{border-top:1px solid #998b643d;padding-top:9px}
+.wing-token,.clock-hook{display:grid;place-items:center;min-width:42px;min-height:45px;border:1px solid #aa9268;color:#e8d0a1;background:linear-gradient(#64614b,#3e4839);border-radius:14px;box-shadow:inset 0 0 4px #c7b57d35}
+.wing-token{border-radius:50%;padding:5px}
+.charm{display:inline-grid;place-items:center;color:var(--tone)}
+.charm svg,.wing-token svg,.clock-hook svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.wing-token:disabled,.wing-token.in-pan{opacity:.46}
+.scale-print,.recipe-row,.recipe-row span{display:flex;justify-content:center;align-items:center;gap:6px}
+.scale-print{width:max-content;max-width:100%;margin:7px auto 0;padding:3px 10px;border:1px solid #ac9870;border-radius:7px;background:#444838}
+.scale-print .charm svg{width:18px;height:18px}
+.scale-print i,.recipe-row i{font-style:normal}
+.rubbing{min-height:118px;padding:16px 8px;background:linear-gradient(110deg,#af9569,#dec9a0 29%,#c0ae84 83%,#99855f);color:#524a37;box-shadow:inset 0 0 15px #6d604599,0 6px 12px #18201980;border:1px solid #99805e;border-radius:5px 12px 3px 10px}
+.recipe{width:min(100%,300px)}
+.recipe-row{line-height:1.1;padding:10px 3px;font-family:Georgia,serif;font-size:21px;color:#554b37}
+.recipe-row svg{width:42px;height:29px}
+.recipe-row span{min-width:62px}
+.recipe-row b{font-family:Georgia,serif;font-weight:600}
+.flight-strip{display:flex;align-items:center;justify-content:center;padding-inline:4px}
+.flight-strip svg{width:32%;height:auto}
+.flight-strip svg+svg{border-left:1px dashed #9b886480}
+.clock-case{background:linear-gradient(115deg,#5d4834,#493c2e 52%,#65513a);border-radius:55px 55px 16px 16px}
+.bird-window{width:78px;height:62px;display:grid;place-items:end center;margin:2px auto 8px;border:5px ridge #ad8d5e;border-radius:48% 48% 10% 10%;background:radial-gradient(ellipse at 50% 90%,#595845,#242a22)}
+.bird-window svg,.perch-bird svg{width:52px;height:44px;color:#edcd81}
+.clock-hooks{margin-bottom:10px;gap:5px}
+.clock-hook{border:0;background:transparent;box-shadow:none;padding:0}
+.clock-hook b{font:600 17px Georgia,serif;color:#e3c797}
+.clock-hook>span{width:43px;height:46px;border:1px solid #978468;display:grid;place-items:center;background:#333d30;border-radius:5px 5px 15px 15px;font:25px Georgia,serif;color:#ba9f68}
+.wind{display:flex;gap:7px;align-items:center;justify-content:center;border:1px solid #c2ab75;border-radius:14px;background:#60583e;color:#fff0c4;padding:7px 13px;min-height:44px;margin:10px auto 1px}
+.wind svg{width:21px;height:21px}
+.gate-perch{width:min(100%,234px);min-height:219px;background:radial-gradient(ellipse at center,#566348,#293e31);overflow:hidden}
+.perch-bird{height:45px;margin-left:33%;border-bottom:3px solid #9c865d;width:65px;transform:rotate(-8deg)}
+.branches{position:relative;display:grid;gap:1px;justify-items:center}
+.branches::before{content:"";position:absolute;width:5px;top:3px;bottom:1px;left:35%;background:#9b855c;transform:rotate(5deg)}
+.branches button{width:65%;height:45px;background:transparent;border:1px solid transparent;border-radius:55%;color:#dec08a;z-index:1}
+.branches button:nth-child(2){transform:scaleX(-1);margin-left:-20%}
+.branches button:not(:nth-child(2)){margin-left:13%}
+.branches button svg{width:100%;height:42px}
+.branches button:disabled{color:#91866a}
+.branches button:active:not(:disabled){color:#fff4b8;filter:drop-shadow(0 0 5px #ffd374)}
+.leaf-catch{position:absolute;left:12%;right:12%;top:50%;height:28px;border:3px ridge #95805a;background:#6a6245;display:grid;place-items:center;transform:rotate(-6deg);pointer-events:none;z-index:2}
+.leaf-catch svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2}
+.chime-marks{margin:8px auto 0;display:flex;gap:7px;justify-content:center}
+.chime-marks i{width:9px;height:9px;border-radius:50%;border:1px solid #ad9768;background:#283629}
+.chime-marks i.struck{background:#efd389;box-shadow:0 0 5px #ead092}
+#direction:empty{display:none}
+
+.departing-bird{display:block;pointer-events:none;animation:leave-roost 1.05s ease-in forwards}
+@keyframes leave-roost{0%{transform:translate(0,0);opacity:1}55%{transform:translate(19px,-9px) rotate(-10deg);opacity:1}100%{transform:translate(57px,-24px);opacity:0}}
+.branches button.ringing svg{animation:branch-chime .5s ease-out}
+@keyframes branch-chime{0%{color:#fff2ab;filter:drop-shadow(0 0 5px #f3ca69);transform:rotate(5deg)}60%{transform:rotate(-2deg)}}

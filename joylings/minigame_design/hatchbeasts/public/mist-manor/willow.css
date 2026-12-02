@@ -1,0 +1,16 @@
+.shore-cord,.thread-board,.kite-loom,.torn-kite{width:min(100%,350px);margin:5px auto;padding:8px;position:relative;border:3px ridge #9e845e;border-radius:12px;background:radial-gradient(ellipse at 38% 5%,#586655,#2c423a);box-shadow:inset 0 0 15px #26382a66}
+.shore-cord{display:flex;align-items:flex-start;justify-content:space-evenly;gap:6px;height:96px;padding-top:18px;color:#e3c89a}
+.shore-cord::before{content:"";position:absolute;left:8%;right:7%;top:24px;border-top:4px double #d8be88;transform:rotate(-2deg)}
+.start-knot{color:#dbbd86;font:bold 26px/16px Georgia;z-index:1;transform:rotate(-15deg)}
+.shore-cord i{display:grid;place-items:center;position:relative;margin-top:17px;border:2px solid #b99c71;border-radius:50%;height:39px;width:39px;background:#5d6148}.shore-cord i::before{content:"";position:absolute;bottom:100%;height:15px;border-left:2px solid #d9c19b}
+.willow-charm,.thread-end{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.willow-charm{width:28px;height:28px}
+.thread-board{padding:0;color:#e4d3ad;background:repeating-linear-gradient(98deg,#c3a4740c 0 2px,transparent 3px 30px),linear-gradient(125deg,#344c40,#253a33)}.thread-board>svg{width:100%;height:auto}.thread-end{color:#eee1b7}
+.thread-board button[data-reel]{position:absolute;left:3%;transform:translateY(-50%);width:17%;height:29%;min-width:44px;min-height:44px;display:grid;place-items:center;background:none;border:1px solid transparent;border-radius:12px}
+.thread-board button[data-reel] i{width:64%;height:54%;display:block;position:relative;background:repeating-linear-gradient(0deg,#bd9a70 0 2px,#756347 3px 4px);border-block:3px solid #c4aa75;border-radius:5px;box-shadow:0 3px 3px #18271e99}.thread-board button[data-reel]:disabled{opacity:.52}
+.thread-picks,.paper-tray{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:8px}
+.thread-picks span{display:grid;place-items:center;width:32px;height:32px;border:1px solid #a08a65;border-radius:6px;color:#efd4a2;background:#2c4034}
+.kite-loom{padding:clamp(9px,2vw,16px);width:min(100%,302px);border:5px ridge #a48759;background:repeating-linear-gradient(45deg,#976d3726 0 2px,transparent 3px 13px),#bba579}
+.patchwork{max-width:240px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr);border:1px solid #795f43}
+.patchwork button{border:1px solid #9d805b;border-radius:0;aspect-ratio:1;min-height:44px;display:grid;place-items:center;background:var(--piece,#d6c7a1);padding:0}.patchwork button i{width:6px;height:6px;border:1px solid #8a765a;border-radius:50%}.patchwork button:disabled{opacity:1}
+.paper-tray{flex-wrap:wrap}.paper-tray [data-paper]{display:grid;place-items:center;gap:2px;padding:4px 5px;min-width:45px;border:1px solid #8c8a69;border-radius:8px;background:#31483c;color:#ded6b2;font-size:13px}.paper-tray [data-paper][aria-pressed=true]{border:2px solid #e0bd78;background:#526149}.paper-fragment,button .paper-fragment{width:39px;height:37px;stroke:none}.torn-kite svg{height:136px;width:100%}
+@media(max-height:530px) and (orientation:landscape){.kite-loom{max-width:225px}.thread-board{max-width:255px}.reflection-bank,.reflection-pool{grid-template-rows:repeat(2,44px)}}
