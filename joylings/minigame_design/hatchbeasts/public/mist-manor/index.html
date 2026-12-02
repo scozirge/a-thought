@@ -7,7 +7,7 @@
   <meta name="description" content="我推不開書房的門。河另一頭的渡站，怎麼會有我的票根？">
   <title>霧宅｜霧堤信號所</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23131521'/%3E%3Cpath d='M24 24L4 11l5 18 11 4 4-4 4 4 11-4 5-18z' fill='%23e1b777'/%3E%3C/svg%3E">
-  <link rel="preload" href="mans-north.webp?v=3" as="image"><link rel="stylesheet" href="manor.css?v=21"><script defer src="mechanisms.js?v=11"></script><link rel="stylesheet" href="wing.css?v=11"><link rel="stylesheet" href="tide.css?v=11"><link rel="stylesheet" href="beacon.css?v=11"><link rel="stylesheet" href="willow.css?v=12"><link rel="stylesheet" href="station.css?v=11"><link rel="stylesheet" href="closeups.css?v=12"><link rel="stylesheet" href="finale.css?v=19"><script defer src="moon-optics.js?v=20"></script><script defer src="moon-craft.js?v=20"></script><script defer src="moon-prints.js?v=15"></script><script defer src="finale.js?v=20"></script><script defer src="station.js?v=13"></script><script defer src="willow.js?v=13"></script><script defer src="beacon.js?v=11"></script><script defer src="tide.js?v=11"></script><script defer src="wing.js?v=13"></script><script defer src="manor.js?v=21"></script>
+  <link rel="preload" href="mans-north.webp?v=3" as="image"><link rel="stylesheet" href="manor.css?v=22"><script defer src="mechanisms.js?v=11"></script><link rel="stylesheet" href="wing.css?v=11"><link rel="stylesheet" href="tide.css?v=11"><link rel="stylesheet" href="beacon.css?v=11"><link rel="stylesheet" href="willow.css?v=12"><link rel="stylesheet" href="station.css?v=11"><link rel="stylesheet" href="closeups.css?v=12"><link rel="stylesheet" href="finale.css?v=19"><script defer src="moon-optics.js?v=20"></script><script defer src="moon-craft.js?v=20"></script><script defer src="moon-prints.js?v=15"></script><script defer src="finale.js?v=20"></script><script defer src="station.js?v=13"></script><script defer src="willow.js?v=13"></script><script defer src="beacon.js?v=11"></script><script defer src="tide.js?v=11"></script><script defer src="wing.js?v=13"></script><script defer src="manor.js?v=22"></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -67,6 +67,15 @@
     </footer>
     <div id="tip" role="status" hidden></div><div id="announce" role="status" class="sr"></div>
   </main>
+  <dialog id="wake-intro" aria-label="霧宅序幕" aria-describedby="wake-story">
+    <div class="wake-film">
+      <div class="wake-frame" aria-hidden="true"><div class="wake-picture"></div></div>
+      <div class="wake-caption">
+        <div id="wake-story"><p>我在一間陌生的書房醒來。</p><p>門鎖住了……我得找路出去。</p></div>
+        <button type="button" id="wake-enter" autofocus><span>略過開場</span><svg aria-hidden="true"><use href="#back"/></svg></button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-detail">
     <h2 id="reset-title">重置進度？</h2><p id="reset-detail">會清除這台裝置上的道具與解謎紀錄。</p>
     <label class="reset-consent"><input id="reset-consent" type="checkbox" autocomplete="off">我要從頭開始</label>

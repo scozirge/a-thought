@@ -29,7 +29,7 @@ function fresh(){
     const [a,b]=choices[Math.floor(Math.random()*choices.length)];
     [board[a],board[b]]=[board[b],board[a]];
   }
-  return {wall:0,hall:false,escaped:false,board,torch:false,equipped:false,seen:[false,false,false],code:false,mirrors:puzzles.initialAngles.slice(),wing:wing.fresh()};
+  return {introSeen:false,wall:0,hall:false,escaped:false,board,torch:false,equipped:false,seen:[false,false,false],code:false,mirrors:puzzles.initialAngles.slice(),wing:wing.fresh()};
 }
 const mothDone=()=>state.board.every((v,i)=>v===i);
 const mirrorDone=()=>puzzles.lamps.every(lamp=>puzzles.trace(state.mirrors,lamp).hit);
@@ -64,6 +64,7 @@ function restore(){
       const originalPainting=key===priorStores[2]&&Array.isArray(s.rot)&&s.rot.length===3&&s.rot.every(v=>v===0);
       if(oldPainting||oldDrawer||originalPainting||s.torch===true)state.board=tiles.slice();
     }
+    state.introSeen=s.introSeen!==false; // Players with an older save can resume where they left off.
     if(Number.isInteger(s.wall)&&walls[s.wall])state.wall=s.wall;
     if(Array.isArray(s.mirrors)&&s.mirrors.length===puzzles.initialAngles.length&&s.mirrors.every(v=>v===0||v===1))state.mirrors=s.mirrors;
     else if(key!==storage&&s.mirrors?.length===2&&s.mirrors[0]===0&&s.mirrors[1]===1)state.mirrors=puzzles.solvedAngles.slice();
@@ -846,6 +847,24 @@ $("#right").addEventListener("click",()=>{
   }
 });
 $("#hint").addEventListener("click",hint);
+const opening=$("#wake-intro"),openingButton=$("#wake-enter");
+let openingTimer=0;
+function openIntro(){
+  const label=openingButton.querySelector("span");
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  label.textContent=reduced?"開始探索":"略過開場";
+  opening.showModal();
+  if(!reduced)openingTimer=window.setTimeout(()=>{label.textContent="開始探索";},3400);
+}
+function finishIntro(){
+  if(!opening.open)return;
+  clearTimeout(openingTimer);
+  if(!state.introSeen){state.introSeen=true;save();}
+  opening.close();
+  ($(".game").classList.contains("is-complete")?$("#escape-title"):$("#room")).focus({preventScroll:true});
+}
+openingButton.addEventListener("click",finishIntro);
+opening.addEventListener("cancel",event=>{event.preventDefault();finishIntro();});
 const resetDialog=$("#reset-dialog"),resetConsent=$("#reset-consent"),resetButton=$("#reset-save");
 function openReset(){
   if(resetDialog.open)return;
@@ -861,11 +880,13 @@ resetButton.addEventListener("click",()=>{
   state=startingState();finalUI=finale.session();bagOpen=false;lastObject="";gateToRise=false;
   clearTouch();beamAt(50,52);save();
   try{priorStores.forEach(key=>localStorage.removeItem(key));}catch{/* Storage may be disabled. */}
-  resetDialog.close();closePanel(false);scene();$("#pack-toggle").focus({preventScroll:true});tell("已重新開始");
+  resetDialog.close();closePanel(false);scene();
+  if(!chapterPreview)openIntro();
+  else{$("#pack-toggle").focus({preventScroll:true});tell("已重新開始");}
 });
 $("#replay").addEventListener("click",openReset);
 document.addEventListener("keydown",e=>{
-  if(resetDialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(opening.open||resetDialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==="Escape"){
     if(bagOpen){bagOpen=false;renderPack();$("#pack-toggle").focus({preventScroll:true});}
     else if(view)closePanel();
@@ -883,5 +904,11 @@ if(preview==="rain"||preview==="reflection"){
   if(preview==="rain")practiceRain();else practiceReflection();
   entry.searchParams.delete("puzzle");
   try{history.replaceState(history.state,"",entry.href);}catch{/* Embedded previews can have restricted history. */}
+}else if(!chapterPreview&&(!state.introSeen||entry.searchParams.get("intro")==="1")){
+  openIntro();
+  if(entry.searchParams.has("intro")){
+    entry.searchParams.delete("intro");
+    try{history.replaceState(history.state,"",entry.href);}catch{/* Embedded previews can have restricted history. */}
+  }
 }
 })();

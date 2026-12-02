@@ -116,3 +116,36 @@ footer{min-height:64px;justify-content:center;position:relative;padding:3px 55px
 @media(max-width:620px){.maze{width:100%}}
 
 @media(max-width:420px){footer{padding-inline:40px}.turnbar{gap:6px}.turnbar button{padding-inline:7px}#direction{min-width:3.2em}}
+
+#wake-intro{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;color:#f3e8cc;background:#060809;overflow:auto}
+#wake-intro[open]{display:grid;place-items:center}
+#wake-intro::backdrop{background:#060809}
+.wake-film{isolation:isolate;position:relative;display:grid;align-items:end;width:min(100%,1200px);min-height:220px;height:min(100svh,64vw,740px);overflow:hidden;background:#060809}
+.wake-frame,.wake-picture,.wake-film::after{position:absolute;inset:0;pointer-events:none}
+.wake-frame{overflow:hidden;z-index:-2}
+.wake-picture{background:#101316 url('mans-north.webp?v=3') 54% 50%/cover no-repeat;transform-origin:48% 55%;filter:saturate(.65) brightness(.84)}
+.wake-frame::before,.wake-frame::after{content:"";position:absolute;z-index:1;left:-10%;width:120%;height:56%;background:#060809}
+.wake-frame::before{top:-1%;border-radius:0 0 50% 50% / 0 0 12% 12%;transform:translateY(-103%)}
+.wake-frame::after{bottom:-1%;border-radius:50% 50% 0 0 / 12% 12% 0 0;transform:translateY(103%)}
+.wake-film::after{content:"";z-index:-1;background:linear-gradient(0deg,#060809 0%,#070a0def 8%,#070a0d8a 28%,transparent 58%),radial-gradient(ellipse at 53% 45%,transparent 35%,#0305077a 100%)}
+.wake-caption{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:16px clamp(20px,6vw,76px) clamp(16px,5vh,48px)}
+#wake-story p{margin:0;color:#fff1d7;font:500 clamp(20px,2.5vw,32px)/1.65 "Noto Serif TC","PMingLiU",serif;letter-spacing:.055em;text-shadow:0 2px 6px #000}
+#wake-enter{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 15px;background:#111719e8;border:1px solid #a49575;border-radius:5px;color:#f2deb1;font-size:18px}
+#wake-enter svg{transform:rotate(180deg);width:20px;height:20px}
+#wake-enter:hover{background:#2b302e;border-color:#ebd5a6}
+@media(max-width:620px) and (orientation:portrait){
+  .wake-film{height:min(100svh,134vw)}
+  .wake-caption{display:grid;justify-content:start;gap:16px;padding:14px 20px 20px}
+  #wake-enter{justify-self:start}
+}
+@media(prefers-reduced-motion:no-preference){
+  #wake-intro[open] .wake-frame::before{animation:wake-lid-top 1.8s cubic-bezier(.34,0,.25,1) both}
+  #wake-intro[open] .wake-frame::after{animation:wake-lid-bottom 1.8s cubic-bezier(.34,0,.25,1) both}
+  #wake-intro[open] .wake-picture{animation:wake-look 4.4s ease-in-out both}
+  #wake-intro[open] #wake-story p{animation:wake-words .65s .55s both}
+  #wake-intro[open] #wake-story p+p{animation-delay:2.7s}
+}
+@keyframes wake-lid-top{0%,12%{transform:translateY(0)}100%{transform:translateY(-103%)}}
+@keyframes wake-lid-bottom{0%,12%{transform:translateY(0)}100%{transform:translateY(103%)}}
+@keyframes wake-look{0%{transform:scale(1.14) translateY(-1.8%);filter:saturate(.35) brightness(.46) blur(3px)}45%{transform:scale(1.01);filter:saturate(.6) brightness(.82) blur(0)}83%{transform:scale(1.09) translateX(-.8%)}89%{transform:scale(1.10) translateX(-1%)}100%{transform:scale(1.09) translateX(-.8%)}}
+@keyframes wake-words{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
