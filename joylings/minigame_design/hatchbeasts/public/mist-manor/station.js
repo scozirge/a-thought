@@ -1,7 +1,10 @@
 (function closedStation(){
 "use strict";
+const cubbyCorners=[[18.7,20.7],[29.6,23.3],[29.6,32.9],[18.7,34]];
+const cubbyMouth="M"+cubbyCorners.map(point=>point.join(" ")).join("L")+"Z";
+const cubbyClip="polygon("+cubbyCorners.map(([x,y])=>x+"% "+y+"%").join(",")+")";
 const rooms={
-  dispatch:{name:"渡務室",asset:"lock-office",back:"shore",backName:"回站坪",alt:"褪色的簿冊攤在破票窗前，黃銅轉盤嵌在座椅背後。"},
+  dispatch:{name:"渡務室",asset:"lock-office",back:"shore",backName:"回站坪",alt:"褪色的簿冊攤在破票窗前，左牆的木櫃敞著一格，黃銅轉盤嵌在座椅背後。",shadow:{x:24.7,y:29.2,rx:10,ry:13,object:"loosePatch",clip:cubbyClip}},
   winch:{name:"絞盤房",asset:"lock-engine",back:"shore",backName:"回站坪",alt:"銅板和三根桿分列兩側，一道鐵柵封住後門。"},
   outfall:{name:"閘外霧巷",asset:"lock-alley",alt:"穿過抬起的鐵柵，濕巷裡一行足印通往霧中。"}
 };
@@ -21,10 +24,10 @@ const seal=(id)=>`<svg class="lock-icon" viewBox="0 0 32 32" aria-hidden="true">
 const pipe=["ring","triangle","square"],pipeNames=["圓","三角","方"];
 const rows=[[1,2,3],[1,3,2],[3,2,1]],holes=[2,0,1],pressure=rows.map((row,i)=>row[holes[i]]);
 const releaseAngle=1;
-function fresh(){return {plate:false,laid:false,stubJoined:false,carbon:false,angle:0,levels:[0,0,0],released:false,out:false};}
+function fresh(){return {plate:false,laid:false,carbon:false,angle:0,levels:[0,0,0],released:false,out:false};}
 function restore(s){
   const m=fresh();if(!s||typeof s!=="object")return m;
-  m.plate=s.plate===true;m.laid=m.plate&&s.laid===true;m.carbon=s.carbon===true;m.stubJoined=m.carbon||s.stubJoined===true;
+  m.plate=s.plate===true;m.laid=m.plate&&s.laid===true;m.carbon=s.carbon===true;
   if([0,1,2,3].includes(s.angle))m.angle=s.angle;
   if(Array.isArray(s.levels)&&s.levels.length===3&&s.levels.every(n=>[0,1,2,3].includes(n)))m.levels=s.levels.slice();
   return m;
@@ -55,6 +58,27 @@ function wallReadings(m){
   const marks=[[71.7,9.4],[81.75,24.8],[71.7,39.9],[61.65,24.8]], [cx,cy]=marks[m.angle];
   return `<g aria-hidden="true"><rect x="55.9" y="42.7" width="5.7" height="9.4" rx=".55" fill="#414444" stroke="#766e59" stroke-width=".18"/>${bars}<circle cx="${cx}" cy="${cy}" r=".56" fill="#d5c598" stroke="#48483d" stroke-width=".18"/></g>`;
 }
+// The open sorting cubby follows the shelf's perspective in the room painting.
+function officeCabinet(target,w,equipped){
+  const wood=`<g aria-hidden="true" pointer-events="none">
+    <defs><linearGradient id="cubby-wood" x2=".15" y2="1"><stop stop-color="#4f4540"/><stop offset=".22" stop-color="#24201e"/><stop offset=".83" stop-color="#36302b"/><stop offset="1" stop-color="#766554"/></linearGradient></defs>
+    <path d="M18.1 19.8 30.1 22.7v10.9l-12 1.3Z" fill="url(#cubby-wood)" stroke="#211e1c" stroke-width=".23"/>
+    <path d="${cubbyMouth}" fill="#211e1a"/>
+    <path d="m18.7 20.7 2.2 3.7v6.2l-2.2 3.4Z" fill="#38312c"/>
+    <path d="m18.7 34 2.2-3.4 8.7-.2v2.5Z" fill="#584a3a"/>
+    <path d="m18.5 34.3 11.4-1.1m-11.6-12.8 11.5 2.7" fill="none" stroke="#82715c" stroke-opacity=".65" stroke-width=".16"/>
+  </g>`;
+  if(w.works.carbon||w.sewn)return wood;
+  if(!equipped)return wood+target("cubby","看看左牆的木櫃",cubbyMouth);
+  const shape="M-1.2-2.7 3.1-2.4 3.1.1 1 .05 1 2.6-3.3 2.3-3.2-.25-1.2-.15Z";
+  const paper=`<defs><linearGradient id="patch-fold" x1=".2" y1="0" x2=".85" y2="1"><stop stop-color="#538679"/><stop offset=".41" stop-color="#a1c8af"/><stop offset=".44" stop-color="#78ab9a"/><stop offset="1" stop-color="#558c88"/></linearGradient></defs><path d="${shape}" fill="#111513" transform="translate(.13 .38)"/>
+    <path d="${shape}" fill="url(#patch-fold)" stroke="#c8d6ae" stroke-width=".13"/>
+    <path d="M-1.1-2.45v4.5m2.2-4.3v2.1m-2.1.05L.84.03" fill="none" stroke="#4f8179" stroke-width=".11" stroke-dasharray=".24 .15"/>
+    <path d="m1.95-2.46 1.15.06v1.35q-.65-.3-1.15-1.41Z" fill="#f3e1b1"/>`;
+  const hit='<rect x="-4.6" y="-4.35" width="9.2" height="8.7" fill="transparent"/>';
+  const {x,y}=rooms.dispatch.shadow;
+  return wood+target("loosePatch","拾起木櫃裡的青綠補片",shape,hit+paper,`translate(${x} ${y}) rotate(-7)`);
+}
 function objects(room,target,w){
   if(room==="shore")return yardGate(target,w);
   if(room==="dispatch")return target("register","看看末班簿","M16 91 25.5 62.6Q36 59.8 44.5 63.7Q52.5 60.1 62.2 62.5L71.7 90.8Q56 92.6 45 91.6Q31.5 92.6 16 91Z")+target("coupler","轉動止退盤","M60.7 24.8a10.9 16.1 0 1 0 21.8 0a10.9 16.1 0 1 0-21.8 0ZM55.7 42.4h6.1v10.1h-6.1Z",wallReadings(w.works));
@@ -72,10 +96,8 @@ function dots(n){return `<span class="register-dots" aria-label="${n} 道墨印"
 function ledger(m){
   const lines=rows.map((r,i)=>`<div class="log-row">${seal(pipe[i])}${r.map((n,c)=>`<span class="log-cell ${m.laid?(holes[i]===c?"cut":"covered"):""}">${dots(n)}</span>`).join("")}</div>`).join("");
   const page=m.plate?`<button class="register-page" data-works="overlay" aria-label="${m.laid?"移開孔片":"把孔片覆在三個釘印上"}">${lines}</button>`:`<div class="register-page">${lines}</div>`;
-  const ticket=window.ManorBeacon.ticketStrip();
-  const stub=m.stubJoined?`<div class="torn-stub joined" aria-label="票根的撕口已吻合">${ticket}</div>`:`<button class="torn-stub" data-works="joinStub" aria-label="把我的船票和撕口合起來">${ticket}</button>`;
-  const patch=m.stubJoined&&!m.carbon?'<button class="patch-peek" data-works="lookPatch" aria-label="翻開票根下的青綠補片"><i class="kite-patch-mark"></i></button>':"";
-  return `<div class="dispatch-book${m.laid?" masked":""}">${page}<div class="ledger-leaf">${stub}${patch}</div></div>`;
+  const sketch='<svg viewBox="0 0 100 83" width="100%" aria-label="鉛筆畫著一座木櫃，中間一格敞開著" role="img"><g fill="none" stroke="#76684f" stroke-width="1.2" opacity=".76" transform="rotate(-4 50 42)"><path d="m18 8 62 4-2 58-61-4Zm-3-2 68 4-2 63-67-4Z M19 28l59 3M18 47l60 4M47 11l-1 18m-1 20-1 19"/><path d="m21 32 53 3-1 12-53-3Z" fill="#9e9075"/><path d="m21 44 8-5 44 2m-44-2 1-6m-2-13 8 1m20 1 10 1m-39 35 9 1m20 1 9 1"/></g></svg>';
+  return `<div class="dispatch-book${m.laid?" masked":""}">${page}<div class="ledger-leaf">${sketch}</div></div>`;
 }
 function keyway(angle,witness=false){
   const aligned=angle===releaseAngle;
@@ -116,7 +138,7 @@ function panel(id,w){
   if(id==="yardPlan")return plan(w);
   if(id==="register")return ledger(m);
   if(id==="coupler")return `<div class="office-coupler"><button data-works="turn" aria-label="轉動止退盤" ${m.released?"disabled":""}>${keyway(m.angle,true)}</button>${gauges(m)}</div>`;
-  if(id==="carbonPaper")return '<img class="patch-photo" src="final-patch.webp" alt="階梯形的青綠補片，翹起的一角露出防黏背紙">'+(m.carbon?"":'<button class="voyage-tool" data-works="takeCarbon">收下青綠補片</button>');
+  if(id==="carbonPaper")return '<img class="patch-photo" src="final-patch.webp" alt="階梯形的青綠補片，翹起的一角露出防黏背紙">';
   if(id==="stencil")return m.plate?pinholes():`<button class="lift-plate" data-works="takePlate" aria-label="取下孔片">${pinholes()}</button>`;
   if(id==="governor")return governor(w);
   return cable(w);
@@ -130,8 +152,6 @@ function adjust(w,id,b){
   const m=w.works,a=b.dataset.works;
   if(id==="stencil"&&a==="takePlate")m.plate=true;
   if(id==="register"&&a==="overlay"&&m.plate)m.laid=!m.laid;
-  if(id==="register"&&a==="joinStub"){m.stubJoined=true;return "我對上撕口，票根下露出一角綠紙。";}
-  if(id==="carbonPaper"&&a==="takeCarbon"&&m.stubJoined&&!m.carbon){m.carbon=true;if(!w.opened)w.pick=2;return "我從票根下取出青綠補片，收進背包。";}
   if(id==="coupler"&&a==="turn"&&!m.released){m.angle=(m.angle+1)%4;return m.angle===releaseAngle?"我摸到圓銷滑進缺口了。":"我轉動鐵盤，圓銷滑過盤沿。";}
   if(id==="governor"&&a==="release"){
     const stop=brakeStop(w);
@@ -146,5 +166,5 @@ function adjust(w,id,b){
   if(id==="cable"&&(a==="thread"||b.hasAttribute("data-thread-eye"))&&w.sewn){w.flown=true;return "我收回鳶線，尾鉤扣住拉環。細鋼索繃緊了。";}
   return "";
 }
-window.ManorStation={rooms,names,hints,doors,fresh,restore,resume,ready,balanced,brakeStop,setPump,objects,panel,pocket,adjust};
+window.ManorStation={rooms,names,hints,doors,fresh,restore,resume,ready,balanced,brakeStop,setPump,officeCabinet,objects,panel,pocket,adjust};
 })();

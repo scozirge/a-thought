@@ -122,7 +122,6 @@
 
 .patch-photo{display:block;width:min(100%,420px);height:auto;margin:0 auto 8px;border-radius:3px}
 .kite-patch-mark{display:inline-block;width:34px;height:23px;flex:none;background:linear-gradient(140deg,#829d85,#587969 68%,#d4c9a7 71%,#687e69 82%);clip-path:polygon(33% 0,100% 0,100% 50%,67% 50%,67% 100%,0 100%,0 50%,33% 50%);filter:drop-shadow(1px 2px 2px #1b211d)}
-.ledger-leaf .patch-peek{min-height:44px;display:grid;place-items:center;width:100%;border:0;background:transparent;filter:drop-shadow(1px 2px 1px #564934)}.patch-peek .kite-patch-mark{width:60%;height:30px}
 #world[data-light=relay] #art{filter:saturate(.77) brightness(.91)}
 #world[data-light=relay] #shade{background:#010304;opacity:.996}
 #world[data-light=relay].flash #shade{opacity:1;background:radial-gradient(circle at var(--bx,50%) var(--by,52%),transparent 0 var(--core),#22261947 var(--soft-edge),#020406fa var(--edge),#010203 calc(var(--edge) + 7px))}

@@ -79,8 +79,6 @@
 .dispatch-book .register-page{width:58%;align-self:center;min-width:0;border:1px dashed #73695573;background:transparent;color:#443c32;padding:3px;transform:rotate(-1deg)}
 .dispatch-book .log-row{grid-template-columns:18px repeat(3,1fr);gap:1px}.dispatch-book .log-cell{height:clamp(23px,4vw,33px)}.dispatch-book .log-row .lock-icon{width:17px;height:17px}.register-dots{letter-spacing:.5px;font-size:12px}
 .ledger-leaf{display:grid;align-content:end;width:34%;background:repeating-linear-gradient(transparent 0 16px,#73695345 17px,transparent 18px);min-width:0}
-.ledger-leaf .torn-stub{padding:0;border:0;min-height:44px;max-width:100%;margin:0;background:#bba884;filter:drop-shadow(0 2px 2px #544a3d)}
-.ledger-leaf .torn-stub:not(.joined) .ticket-stamps{max-width:none}.ledger-leaf .torn-stub.joined .ticket-stamps{width:100%}
 .lift-plate{display:block;border:0;background:none;padding:0;margin:0 auto;width:min(74%,240px)}.lift-plate .station-plate{width:100%;transform:rotate(-4deg);box-shadow:1px 6px 8px #151a19}
 [data-weigh],[data-paper],[data-ref-pick]{touch-action:none;cursor:grab}
 .can-drop{outline:2px solid #edcea0!important;outline-offset:-2px;filter:brightness(1.15)}

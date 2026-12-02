@@ -171,7 +171,11 @@ function drawObjects(){
       if(w.room==="outfall"&&!state.torch)props+=target("spareTorch","拿起手電筒","M38 64h10v12H38Z",'<image href="torch-item.webp" x="38" y="64" width="10" height="12"/>');
       objects.innerHTML=props;return;
     }
-    let props=wing.objects(state.wing,state.equipped,target);
+    let props=wing.objects(w,state.equipped,target);
+    if(w.room==="dispatch"){
+      props+=station.officeCabinet(target,w.tide.charted.willow,state.equipped);
+      if(!state.torch)props+=target("spareTorch","拾起椅子上的手電筒","M40 49h9v12h-9Z",'<image href="torch-item.webp" x="40" y="49" width="9" height="12"/>');
+    }
     if(state.wing.room==="gallery"&&!state.torch){
       const hook='<path d="M41 45v2q0 1.2 1 .7" fill="none" stroke="#bd9763" stroke-width=".38"/><image href="torch-item.webp" x="36" y="47" width="8" height="11" preserveAspectRatio="none"/>';
       props+=target("spareTorch","拿起牆鉤上的手電筒","M36.5 55.5 41.3 47.6Q43 46.5 43.7 49L38.4 57.5Z",hook);
@@ -220,6 +224,8 @@ function scene(){
   world.classList.toggle("local-shadow",Boolean(shadow));
   if(shadow)for(const key of ["x","y","rx","ry"])world.style.setProperty("--shade-"+key,shadow[key]+"%");
   world.classList.toggle("moonlit",!inWing&&state.wall===2);
+  // Keep the cabinet frame visible even when its recessed shelf is pitch dark.
+  $("#shade").style.clipPath=shadow?.clip||"";
   $("#shade").hidden=!searchable();
   const floor=$("#moon-projection"),projected=hasMoonlight();
   floor.toggleAttribute("hidden",!projected);
@@ -376,6 +382,9 @@ function hint(){
   if(view==="rainPractice"){tell("我在兩個容器上都看見小船，船底各有一道舊水痕。");return;}
   if(state.escaped){
     if(unlitMoonRoom()&&!view){tell(hasMoonlight()?"我低頭，水滴的尖端怎麼朝下了？":state.equipped?"燈下面，好像垂著一條繩子。":"我摸到背包裡的手電筒。");return;}
+    const craft=state.wing.tide.charted.willow;
+    if(view==="sailcloth"&&craft.opened&&!craft.works.carbon){tell("我還少一張。渡務室左牆的木櫃裡黑漆漆的。");return;}
+    if(!view&&state.wing.room==="dispatch"&&!craft.works.carbon){tell("左牆的木櫃裡，我得照一照才看得清。");return;}
     const hints={...tide.hints,...finale.hints,balance:"我想試試，兩個小砝碼能不能抵一個大的。",clockBolt:"我摸到幾道刻痕，很像掛鉤上的記號。",birdClock:"我摸到鐘底四個空鉤。",leafSlide:"我認得這隻鳥。三幅畫裡，牠停的高度不同。",perch:"我在三根樹枝上都摸到了爪痕。",gallery:"我鞋底的水印旁，還有一行更小的印子。",clockroom:"我抬頭，鐘擺停在半空。",herbarium:"我摸到雕花下面一小塊光滑的木頭。"};
     tell(hints[view]||hints[state.wing.room]);return;
   }
@@ -406,8 +415,9 @@ function inspectObject(id,keyboard){
       return;
     }
     if(w.room==="gallery"&&(id==="herbarium"||id==="clockroom")){visit(id);return;}
-    if(w.room==="gallery"&&id==="spareTorch"&&!state.torch){
-      state.torch=true;save();scene();tell("我把手電筒從牆鉤取了下來。");pack.querySelector("[data-item]").focus({preventScroll:true});return;
+    if(w.room==="dispatch"&&id==="cubby"){tell("櫃子裡好暗。我需要手電筒。");return;}
+    if((w.room==="gallery"||w.room==="dispatch")&&id==="spareTorch"&&!state.torch){
+      state.torch=true;save();scene();tell("我把手電筒收進背包。");pack.querySelector("[data-item]").focus({preventScroll:true});return;
     }
     if(w.room==="courtyard"&&id==="rainEntry"){visit("cistern");return;}
     if(w.room==="cistern"&&id==="boathouse"){visit("boathouse");return;}
@@ -418,6 +428,17 @@ function inspectObject(id,keyboard){
     if(s&&id===s.object){
       if(keyboard)beamAt(s.x,s.y);
       if(!litAt(s.x,s.y))return;
+      if(id==="loosePatch"){
+        const craft=w.tide.charted.willow;
+        if(craft.works.carbon||craft.sewn)return;
+        craft.works.carbon=true;
+        if(!craft.opened)craft.pick=2;
+        save();scene();tell("我撿到了青綠補片，剛好能補紙鳶！");
+        const item=pack.querySelector("[data-carbon]");
+        item.classList.add("just-found-patch");
+        if(keyboard)item.focus({preventScroll:true});
+        return;
+      }
       const field=id==="leafSlide"?"leaf":"bolt",wasOpen=w[field];
       w[field]=true;save();show(id);
       if(!wasOpen)tell(id==="leafSlide"?"我掀開銅片，底下刻著一隻鳥。":"我抽開銅栓，摸到桌底壓著一張拓印。");
@@ -462,8 +483,8 @@ pack.addEventListener("click",e=>{
     const item=plate?"stencil":carbon?"carbonPaper":t.paper?button.dataset.tideItem:"";
     if(item){
       bagOpen=false;
-      if(view==="register"&&(plate||item==="pass"&&!w.works.stubJoined)){
-        const msg=station.adjust(w,view,{dataset:{works:plate?"overlay":"joinStub"}});save();renderPack();drawPanel();if(msg)tell(msg);return;
+      if(view==="register"&&plate){
+        station.adjust(w,view,{dataset:{works:"overlay"}});save();renderPack();drawPanel();return;
       }
       if(view==="sailcloth"&&carbon){willow.action(w,view,{dataset:{paper:"2"}});save();renderPack();drawPanel();return;}
       if(view===item){renderPack();closePanel();return;}
@@ -535,10 +556,6 @@ function tideAction(b){
         if(b.dataset.visit==="cable"){if(craft.works.released)leaveStation();else show("cable");}
         else if(Object.hasOwn(station.doors,b.dataset.visit))visit(station.doors[b.dataset.visit]);return;
       }
-      if(view==="register"&&b.dataset.works==="lookPatch"&&craft.works.stubJoined&&!craft.works.carbon){
-        returnView="register";show("carbonPaper");return;
-      }
-      if(view==="carbonPaper"&&b.dataset.works==="takeCarbon")bagOpen=false;
       if(view==="reels"&&b.dataset.willow==="carrySheets"&&craft.opened){
         show("sailcloth");tell("我把兩張補紙攤在紙鳶旁。");return;
       }
@@ -551,10 +568,6 @@ function tideAction(b){
       if(view==="reels"&&b.dataset.reel!==undefined&&craft.reels.length===3)reelMotion=craft.opened?"unlatching":"jammed";
       if(view==="governor"&&b.dataset.works==="release"){
         inspect.dataset.brake=craft.works.released?"released":"stuck";gateToRise=craft.works.released;
-      }
-      if(view==="carbonPaper"&&b.dataset.works==="takeCarbon"&&message){
-        save();renderPack();returnView="";show("register");tell(message);
-        pack.querySelector("[data-carbon]")?.classList.add("just-found-patch");return;
       }
       if(message){
         let failure="";
@@ -818,7 +831,7 @@ world.addEventListener("pointerup",e=>{
   if(!swipe)return;
   const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y,id=swipe.object;clearTouch();
   const pulled=dy>=12&&dy>Math.abs(dx),tapped=e.pointerType==="touch"&&Math.hypot(dx,dy)<=10;
-  if(Object.hasOwn(finale.darkSpots,id)&&(pulled||tapped)){
+  if((id==="loosePatch"&&tapped)||(Object.hasOwn(finale.darkSpots,id)&&(pulled||tapped))){
     e.preventDefault();ignoreDropClick=performance.now()+400;inspectObject(id,false);return;
   }
   if(searchable()&&state.equipped){if(Math.hypot(dx,dy)>14)ignoreWorldClick=performance.now()+400;return;}
