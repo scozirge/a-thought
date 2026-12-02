@@ -147,7 +147,7 @@ function studyWindow(){
   const glazing="M7.9 57.2V24Q8 8.5 17 3C24 6.3 27.8 13.2 27.8 23.7V57.2Z";
   const open=mirrorDone(),art=open?"tide-window":"tide-drape";
   const panes=open?'<path d="M17.5 3.4v54M7.8 26.3l20-2.2M7.8 42l20-2.2" fill="none" stroke="#49382b" stroke-width=".58"/>':'<path d="M26 18v23m0 0-.45 2h.9Z" stroke="#97855d" stroke-width=".2" fill="#b39b66"/>';
-  const interior=`<defs><clipPath id="study-glazing"><path d="${glazing}"/></clipPath></defs><g clip-path="url(#study-glazing)" pointer-events="none"><image href="${art}.webp" x="7.8" y="2.9" width="20.2" height="54.6" preserveAspectRatio="none"/>${panes}</g>`;
+  const interior=`<defs><clipPath id="study-glazing"><path d="${glazing}"/></clipPath></defs><g clip-path="url(#study-glazing)" pointer-events="none"><path d="${glazing}" fill="#292a25"/><image href="${art}.webp" x="7.8" y="2.9" width="20.2" height="54.6" preserveAspectRatio="none"/>${panes}</g>`;
   return target("window",open?"觀看窗外":"看看窗簾",glazing,interior);
 }
 function windowPanel(){

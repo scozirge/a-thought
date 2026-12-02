@@ -3,9 +3,11 @@
   background:linear-gradient(90deg,#101416ed,#14181bcb 45%,#0c1012ed),var(--room-view) center/cover;
   padding:14px 56px 16px 16px;
 }
-/* A torch close-up looks back onto the live room, including its shadow mask. */
+/* The study curtain and the torch beam belong to the live scene behind the close-up. */
+.stage.inspecting:has(> #inspect:is([data-view=door],[data-view=window])) .world,
 .stage.inspecting.shaded-room .world{display:block;width:auto;min-width:100%;aspect-ratio:3/2}
 .stage.inspecting.shaded-room.moon-room .world{width:100%;aspect-ratio:auto}
+.stage.inspecting #inspect:is([data-view=door],[data-view=window]),
 .stage.inspecting.shaded-room #inspect{background:rgb(0 0 0 / .52)}
 .shaded-room:has(#inspect[data-view=clue]:not([hidden])) #objects .prop{visibility:hidden}
 .shaded-room #inspect[data-view=clue] .rune{background:radial-gradient(ellipse closest-side,#3f4031 20%,#22251b 67%,transparent 100%);border:0;box-shadow:none}
