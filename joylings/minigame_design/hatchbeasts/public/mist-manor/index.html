@@ -7,7 +7,7 @@
   <meta name="description" content="我推不開書房的門。河另一頭的渡站，怎麼會有我的票根？">
   <title>霧宅｜霧堤信號所</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23131521'/%3E%3Cpath d='M24 24L4 11l5 18 11 4 4-4 4 4 11-4 5-18z' fill='%23e1b777'/%3E%3C/svg%3E">
-  <link rel="preload" href="mans-north.webp?v=3" as="image"><link rel="stylesheet" href="manor.css?v=22"><script defer src="mechanisms.js?v=11"></script><link rel="stylesheet" href="wing.css?v=11"><link rel="stylesheet" href="tide.css?v=11"><link rel="stylesheet" href="beacon.css?v=11"><link rel="stylesheet" href="willow.css?v=12"><link rel="stylesheet" href="station.css?v=11"><link rel="stylesheet" href="closeups.css?v=12"><link rel="stylesheet" href="finale.css?v=19"><script defer src="moon-optics.js?v=20"></script><script defer src="moon-craft.js?v=20"></script><script defer src="moon-prints.js?v=15"></script><script defer src="finale.js?v=20"></script><script defer src="station.js?v=13"></script><script defer src="willow.js?v=13"></script><script defer src="beacon.js?v=11"></script><script defer src="tide.js?v=11"></script><script defer src="wing.js?v=13"></script><script defer src="manor.js?v=22"></script>
+  <link rel="preload" href="mans-north.webp?v=23" as="image" fetchpriority="high"><link rel="stylesheet" href="manor.css?v=23"><script defer src="mechanisms.js?v=11"></script><link rel="stylesheet" href="wing.css?v=11"><link rel="stylesheet" href="tide.css?v=11"><link rel="stylesheet" href="beacon.css?v=11"><link rel="stylesheet" href="willow.css?v=12"><link rel="stylesheet" href="station.css?v=11"><link rel="stylesheet" href="closeups.css?v=12"><link rel="stylesheet" href="finale.css?v=19"><script defer src="moon-optics.js?v=20"></script><script defer src="moon-craft.js?v=20"></script><script defer src="moon-prints.js?v=15"></script><script defer src="finale.js?v=20"></script><script defer src="station.js?v=13"></script><script defer src="willow.js?v=13"></script><script defer src="beacon.js?v=11"></script><script defer src="tide.js?v=11"></script><script defer src="wing.js?v=13"></script><script defer src="manor.js?v=23"></script>
 </head>
 <body>
   <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -37,7 +37,7 @@
     </header>
     <section class="stage" aria-label="探索房間">
       <div class="world" id="world">
-        <img id="art" src="mans-north.webp?v=3" width="768" height="512" alt="">
+        <img id="art" src="mans-north.webp?v=23" width="768" height="512" alt="">
         <svg id="objects" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="房間裡的物件"></svg>
         <div id="shade" hidden aria-hidden="true"></div>
         <svg id="moon-projection" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true" hidden></svg>
@@ -69,9 +69,44 @@
   </main>
   <dialog id="wake-intro" aria-label="霧宅序幕" aria-describedby="wake-story">
     <div class="wake-film">
-      <div class="wake-frame" aria-hidden="true"><div class="wake-picture"></div></div>
+      <div class="wake-frame" aria-hidden="true">
+        <div class="wake-picture">
+          <svg class="wake-weather" viewBox="0 0 768 512" aria-hidden="true">
+            <defs>
+              <clipPath id="wake-panes">
+                <path d="M134 25Q149 26 148 44L145 103 116 99Z M153 49Q157 26 176 46Q197 60 206 111L152 104Z M112 111 145 117 142 182 82 175Z M153 119 207 124 208 188 151 183Z M80 185 142 193 137 287 76 287Z M150 194 208 200 208 286 146 288Z"/>
+              </clipPath>
+              <linearGradient id="wake-spill" x2="0" y2="1" gradientUnits="objectBoundingBox">
+                <stop stop-color="#ebdca8" stop-opacity=".75"/><stop offset=".24" stop-color="#b7c7ca" stop-opacity=".36"/><stop offset="1" stop-color="#81a5b7" stop-opacity="0"/>
+              </linearGradient>
+              <radialGradient id="wake-lampglow"><stop stop-color="#ffdb9b" stop-opacity=".55"/><stop offset=".3" stop-color="#f2ad5f" stop-opacity=".32"/><stop offset="1" stop-color="#eda25c" stop-opacity="0"/></radialGradient>
+              <linearGradient id="wake-silhouette"><stop stop-color="white"/><stop offset=".25"/><stop offset=".75"/><stop offset="1" stop-color="white"/></linearGradient>
+              <mask id="wake-passing" maskUnits="userSpaceOnUse" x="247" y="444" width="355" height="68">
+                <rect x="247" y="444" width="355" height="68" fill="white"/>
+                <g class="wake-footsteps" fill="url(#wake-silhouette)">
+                  <path d="M253 446h17l-11 66h-29z"/><path d="M272 446h12l9 66h-25z"/>
+                </g>
+              </mask>
+            </defs>
+            <g clip-path="url(#wake-panes)" fill="none" stroke-linecap="round">
+              <g class="wake-rain near" stroke="#bbd8ee" stroke-width="1.25">
+                <path d="m118 25-4 15m52 60-3 11m27-73-4 19m-73 67-3 12m73 21-3 13m-55 23-4 18m32 50-4 18m48-52-2 9m-113-40-3 12"/>
+              </g>
+              <g class="wake-rain far" stroke="#afcbe9" stroke-width=".85">
+                <path d="m137 39-3 11m42 5-3 12m-16 61-3 12m-60 34-3 12m96-53-3 13m-67 97-4 17m48-25-3 14m-65 12-4 18m98 19-3 12"/>
+              </g>
+            </g>
+            <ellipse class="wake-lamplight" cx="634" cy="135" rx="85" ry="78" fill="url(#wake-lampglow)"/>
+            <g mask="url(#wake-passing)">
+              <path d="m331 452 221-1 30 53-303 6z" fill="url(#wake-spill)"/>
+              <path d="m330 452 224-1" fill="none" stroke="#ffebbf" stroke-width="2" opacity=".92"/>
+            </g>
+          </svg>
+        </div>
+        <div class="wake-vignette"></div>
+      </div>
       <div class="wake-caption">
-        <div id="wake-story"><p>我在一間陌生的書房醒來。</p><p>門鎖住了……我得找路出去。</p></div>
+        <div id="wake-story"><p>我在陌生的書房醒來。門外有人？</p><p>影子走遠了。門還鎖著……我得找路出去。</p></div>
         <button type="button" id="wake-enter" autofocus><span>略過開場</span><svg aria-hidden="true"><use href="#back"/></svg></button>
       </div>
     </div>

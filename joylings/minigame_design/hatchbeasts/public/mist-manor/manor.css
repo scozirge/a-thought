@@ -120,32 +120,42 @@ footer{min-height:64px;justify-content:center;position:relative;padding:3px 55px
 #wake-intro{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;color:#f3e8cc;background:#060809;overflow:auto}
 #wake-intro[open]{display:grid;place-items:center}
 #wake-intro::backdrop{background:#060809}
-.wake-film{isolation:isolate;position:relative;display:grid;align-items:end;width:min(100%,1200px);min-height:220px;height:min(100svh,64vw,740px);overflow:hidden;background:#060809}
-.wake-frame,.wake-picture,.wake-film::after{position:absolute;inset:0;pointer-events:none}
-.wake-frame{overflow:hidden;z-index:-2}
-.wake-picture{background:#101316 url('mans-north.webp?v=3') 54% 50%/cover no-repeat;transform-origin:48% 55%;filter:saturate(.65) brightness(.84)}
-.wake-frame::before,.wake-frame::after{content:"";position:absolute;z-index:1;left:-10%;width:120%;height:56%;background:#060809}
+.wake-film{position:relative;isolation:isolate;display:grid;grid-template-rows:minmax(0,1fr) auto;width:min(100%,1100px);height:min(100svh,76vw,820px);min-height:min(300px,100svh);background:#080c10}
+.wake-frame{position:relative;isolation:isolate;overflow:hidden;container-type:size}
+.wake-picture{position:absolute;left:50%;top:50%;width:max(100cqw,150cqh);aspect-ratio:3/2;translate:-50% -50%;background:#101316 url('mans-north.webp?v=23') center/100% 100% no-repeat;filter:saturate(.69) brightness(.85);transform-origin:50% 76%}
+.wake-weather{display:block;width:100%;height:100%;pointer-events:none}
+.wake-rain{opacity:.45}
+.wake-footsteps{transform:translateX(94px)}
+.wake-frame::before,.wake-frame::after{content:"";position:absolute;z-index:1;left:-10%;width:120%;height:57%;background:#060809;pointer-events:none}
 .wake-frame::before{top:-1%;border-radius:0 0 50% 50% / 0 0 12% 12%;transform:translateY(-103%)}
 .wake-frame::after{bottom:-1%;border-radius:50% 50% 0 0 / 12% 12% 0 0;transform:translateY(103%)}
-.wake-film::after{content:"";z-index:-1;background:linear-gradient(0deg,#060809 0%,#070a0def 8%,#070a0d8a 28%,transparent 58%),radial-gradient(ellipse at 53% 45%,transparent 35%,#0305077a 100%)}
-.wake-caption{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:16px clamp(20px,6vw,76px) clamp(16px,5vh,48px)}
-#wake-story p{margin:0;color:#fff1d7;font:500 clamp(20px,2.5vw,32px)/1.65 "Noto Serif TC","PMingLiU",serif;letter-spacing:.055em;text-shadow:0 2px 6px #000}
-#wake-enter{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 15px;background:#111719e8;border:1px solid #a49575;border-radius:5px;color:#f2deb1;font-size:18px}
+.wake-vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 32%,#04091483 100%),linear-gradient(180deg,#070d1336,transparent 24%,transparent 88%,#080c10)}
+.wake-caption{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px clamp(20px,5vw,65px) max(18px,env(safe-area-inset-bottom))}
+#wake-story p{margin:0;color:#fff1d7;font:500 clamp(20px,2.2vw,29px)/1.55 "Noto Serif TC","PMingLiU",serif;letter-spacing:.045em;text-shadow:0 2px 6px #000}
+#wake-story p+p{color:#e3decf}
+#wake-enter{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 15px;background:#111719;border:1px solid #a49575;border-radius:5px;color:#f2deb1;font-size:18px}
 #wake-enter svg{transform:rotate(180deg);width:20px;height:20px}
-#wake-enter:hover{background:#2b302e;border-color:#ebd5a6}
+#wake-enter:hover,#wake-enter:focus-visible{background:#2b302e;border-color:#ebd5a6}
 @media(max-width:620px) and (orientation:portrait){
-  .wake-film{height:min(100svh,134vw)}
-  .wake-caption{display:grid;justify-content:start;gap:16px;padding:14px 20px 20px}
+  .wake-film{height:min(100svh,152vw)}
+  .wake-caption{display:grid;justify-content:start;gap:14px;padding:12px 20px max(20px,env(safe-area-inset-bottom))}
   #wake-enter{justify-self:start}
 }
 @media(prefers-reduced-motion:no-preference){
-  #wake-intro[open] .wake-frame::before{animation:wake-lid-top 1.8s cubic-bezier(.34,0,.25,1) both}
-  #wake-intro[open] .wake-frame::after{animation:wake-lid-bottom 1.8s cubic-bezier(.34,0,.25,1) both}
-  #wake-intro[open] .wake-picture{animation:wake-look 4.4s ease-in-out both}
-  #wake-intro[open] #wake-story p{animation:wake-words .65s .55s both}
-  #wake-intro[open] #wake-story p+p{animation-delay:2.7s}
+  #wake-intro[open] .wake-frame::before{animation:wake-lid-top 1.55s cubic-bezier(.34,0,.25,1) both}
+  #wake-intro[open] .wake-frame::after{animation:wake-lid-bottom 1.55s cubic-bezier(.34,0,.25,1) both}
+  #wake-intro[open] .wake-picture{animation:wake-look 5.6s cubic-bezier(.3,.03,.24,.98) both}
+  #wake-intro[open] .wake-footsteps{animation:wake-passing 3.2s 1.95s ease-in-out both}
+  #wake-intro[open] .wake-lamplight{animation:wake-lamp 4.5s 1s ease-in-out both}
+  #wake-intro[open] .wake-rain{animation:wake-rain 2.3s linear 3 both}
+  #wake-intro[open] .wake-rain.far{animation-duration:2.8s;animation-delay:-1.25s}
+  #wake-intro[open] #wake-story p{animation:wake-words .65s .7s both}
+  #wake-intro[open] #wake-story p+p{animation-delay:4.45s}
 }
 @keyframes wake-lid-top{0%,12%{transform:translateY(0)}100%{transform:translateY(-103%)}}
 @keyframes wake-lid-bottom{0%,12%{transform:translateY(0)}100%{transform:translateY(103%)}}
-@keyframes wake-look{0%{transform:scale(1.14) translateY(-1.8%);filter:saturate(.35) brightness(.46) blur(3px)}45%{transform:scale(1.01);filter:saturate(.6) brightness(.82) blur(0)}83%{transform:scale(1.09) translateX(-.8%)}89%{transform:scale(1.10) translateX(-1%)}100%{transform:scale(1.09) translateX(-.8%)}}
+@keyframes wake-look{0%{transform:scale(1.28) translate(6%,1%);filter:saturate(.42) brightness(.46)}34%{transform:scale(1.16) translate(5%,0)}100%{transform:scale(1.05) translate(-1%,0)}}
+@keyframes wake-passing{0%{transform:translateX(0)}40%,61%{transform:translateX(151px)}100%{transform:translateX(335px)}}
+@keyframes wake-lamp{0%,100%{opacity:.65}35%{opacity:.2}60%{opacity:.85}}
+@keyframes wake-rain{0%{transform:translate(3px,-14px);opacity:0}20%,72%{opacity:.62}100%{transform:translate(-7px,25px);opacity:0}}
 @keyframes wake-words{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}

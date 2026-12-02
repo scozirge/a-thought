@@ -185,7 +185,7 @@ function drawObjects(){
 function scene(){
   const [id,dir,alt]=walls[state.wall],inWing=state.escaped,w=state.wing,room=wing.rooms[w.room],img=$("#art");
   const midnight=inWing&&w.room==="signalCabin"&&!w.final.lit;
-  const src=midnight?"signal-midnight-dark.webp?v=17":inWing?(room.asset?room.asset+".webp?v=11":"wing-"+w.room+".webp?v=6"):"mans-"+id+".webp?v=3";
+  const src=midnight?"signal-midnight-dark.webp?v=17":inWing?(room.asset?room.asset+".webp?v=11":"wing-"+w.room+".webp?v=6"):"mans-"+id+".webp?v=23";
   if(img.getAttribute("src")!==src){
     // During a slow image swap, keep the open window out of the flashlight beam.
     img.classList.toggle("drawing-curtains",midnight);
@@ -854,7 +854,7 @@ function openIntro(){
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   label.textContent=reduced?"開始探索":"略過開場";
   opening.showModal();
-  if(!reduced)openingTimer=window.setTimeout(()=>{label.textContent="開始探索";},3400);
+  if(!reduced)openingTimer=window.setTimeout(()=>{label.textContent="開始探索";},5100);
 }
 function finishIntro(){
   if(!opening.open)return;
