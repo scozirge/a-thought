@@ -8,7 +8,7 @@ const rooms={
 };
 const names={...window.ManorBeacon.names,jugs:"雨水秤",staff:"分水木牌",press:"套色印台",mooring:"木船的票夾",proof:"蠟封筒裡的印樣",pass:"渡船票"};
 const hints={...window.ManorBeacon.hints,courtyard:"我看見石板上的雨水往門縫流。",cistern:"我摸到兩只容器上都有小船。",boathouse:"我看見棧橋邊還拴著一艘船。",jugs:"我摸到兩隻船底，都有一道舊水痕。",staff:"我數了數，木板兩邊各刻了六滴雨。",press:"我把印樣舉近，能看出船沿壓住了浪。",mooring:"我摸到票夾上還有乾掉的油墨。",proof:"我把舊票對光，終於看清兩層墨的邊緣。",pass:"我摸到票角有三枚凹下去的戳印。"};
-const cap=[12,7,5],vesselNames=["雨槽","陶壺","量杯"];
+const cap=[12,7,5],vesselNames=["雨桶","陶壺","量杯"];
 const validWater=w=>Array.isArray(w)&&w.length===3&&w.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=cap[i])&&w[0]+w[1]+w[2]===12;
 const boatVolume=6;
 const balanced=w=>w[0]===boatVolume&&w[1]===boatVolume;
@@ -60,7 +60,7 @@ function pour(t,dest){
 function objects(room,target,w){
   if(room==="courtyard")return target("rainEntry","走向水房",shapes.rainEntry);
   if(room==="river"||Object.hasOwn(window.ManorBeacon.rooms,room))return window.ManorBeacon.objects(room,target,w);
-  if(room==="cistern")return target("jugs","查看接雨槽",shapes.jugs)+target("boathouse","進船屋",shapes.boathouse);
+  if(room==="cistern")return target("jugs","查看接雨桶",shapes.jugs)+target("boathouse","進船屋",shapes.boathouse);
   if(room==="boathouse")return target("staff","看看分水木牌",shapes.staff)+target("press","查看印台",shapes.press)+target("mooring","前往小船",shapes.mooring);
   return "";
 }
@@ -79,30 +79,55 @@ function picture(layers,label){
 }
 function sample(){return picture(printOrder,"舊印樣。夕陽隱在山脊後，潮水遮住山腳，小船浮在最前方。");}
 const vesselArt=[
-  {rim:34,foot:108,body:"M13 34Q10 27 22 26L76 26Q85 28 82 35L77 94Q74 107 61 108H33Q19 107 17 94Z",color:"#b88b57",shade:"#755135",handle:"M16 42Q2 37 7 58l10 9M80 42q15-6 12 9l-14 13"},
-  {rim:43,foot:108,body:"M34 43Q29 37 32 34H63Q67 37 60 45L64 53Q82 63 80 82Q78 105 62 108H34Q15 102 17 80Q17 64 31 54Z",color:"#c48058",shade:"#764736",handle:"M66 55q23-13 21 6-1 15-11 18"},
-  {rim:61,foot:108,body:"M23 61 15 53Q14 49 22 50L69 51Q74 52 72 60L67 99Q66 107 58 108H36Q26 106 25 98Z",color:"#85a69c",shade:"#456756",handle:"M72 61q19-8 15 8-3 12-16 14"}
+  {
+    rim:31,foot:115,base:"#846544",highlight:"#c5a379",edge:"#594631",
+    body:"M10 28Q48 21 87 28L81 108Q79 119 68 121H30Q19 120 16 108Z",
+    handle:"M15 48C-1 2 78-8 84 46",
+    details:'<circle cx="15" cy="48" r="2.6" fill="#d9c29a"/><circle cx="84" cy="46" r="2.6" fill="#d9c29a"/><path d="M13 37Q48 41 85 36M17 99Q50 105 81 98" fill="none" stroke="#423b30" stroke-width="5"/><path d="M13 36Q49 40 85 35M17 98Q50 104 81 97" fill="none" stroke="#b1a187" stroke-width="2"/><ellipse cx="48.5" cy="28" rx="38" ry="5" fill="#4e483b" stroke="#d0b692" stroke-width="2"/>'
+  },
+  {
+    rim:46,foot:115,base:"#a46348",highlight:"#dc9771",edge:"#673e30",
+    body:"M35 38Q48 35 64 38L63 47C63 57 86 61 85 85Q85 110 65 120Q50 124 32 119C14 113 10 92 16 77C20 65 34 58 35 48Z",
+    handle:"M66 56C96 32 104 67 78 82",
+    details:'<ellipse cx="49.5" cy="38" rx="16.5" ry="4.5" fill="#523b31" stroke="#e8ad83" stroke-width="2"/><path d="M23 71q4-7 10-10M25 108q3 4 7 6" fill="none" stroke="#efb18b" opacity=".66" stroke-width="2"/><path d="M30 119q19 5 39-1" fill="none" stroke="#81533e" stroke-width="4"/>'
+  },
+  {
+    rim:58,foot:115,base:"#668e8b",highlight:"#aac1b3",edge:"#496765",
+    body:"M13 49L79 51Q82 52 80 59L75 113Q74 120 68 121H34Q27 120 26 114L21 62Z",
+    handle:"M80 64C106 51 104 85 79 88",
+    details:'<path d="m13 49 11 3 54 .5M30 118q23 3 44-.5" fill="none" stroke="#d5e4d7" stroke-width="1.7"/><path d="m26 63 4 44" fill="none" stroke="#e3eee2" opacity=".57" stroke-width="1.8"/>'
+  }
 ];
 function boatMarker(y,aligned){
-  return `<g class="boat-marker${aligned?" afloat":""}" transform="translate(46 ${y})">
-    <path class="boat-sail" d="M-.7-20v13.4h-9.6Z" fill="#ffdf99"/><path d="M1.6-16.4 10-7H1.6Z" fill="#cb9058"/>
-    <path d="M0-21v16" fill="none" stroke="#594329" stroke-width="1.6"/>
-    <path class="boat-hull" d="M-14-5.8q10 2.4 27.5-.6L8 0H-8.7Z" fill="#cb8b46"/>
-    ${aligned?'<path class="boat-ripple" d="M-16 1.5h5m20 0h5m-18 3h7" fill="none" stroke="#e0fff2" stroke-width="1.15"/>':""}</g>`;
+  return `<g class="boat-marker${aligned?" afloat":""}" transform="translate(38 ${y}) scale(.64)">
+    <path class="boat-sail" d="M0-18v12h-9Z" fill="#ffe3a2"/><path d="m2-15 8 9H2Z" fill="#d39863"/>
+    <path d="M0-19v14" fill="none" stroke="#594329" stroke-width="1.6"/>
+    <path class="boat-hull" d="M-13-6q12 3 26-.3L8 0H-8Z" fill="#df9b4d"/>
+    ${aligned?'<path d="M-12 3h7m9 0h7" fill="none" stroke="#e0fff2" stroke-width="2"/>':""}</g>`;
 }
 function jug(t,i){
-  const {rim,foot,body,color,shade,handle}=vesselArt[i],max=cap[i],volume=t.water[i];
-  const scale=(foot-rim)/max,level=foot-volume*scale;
+  const {rim,foot,body,base,highlight,edge,handle,details}=vesselArt[i],max=cap[i],volume=t.water[i];
+  const step=(foot-rim)/max,level=foot-volume*step,targetY=foot-boatVolume*step;
   const selected=t.source===i,canReceive=t.source!==null&&!selected&&volume<max,disabled=t.raised||(t.source===null?!volume:!selected&&!canReceive);
-  const ticks=Array.from({length:Math.floor((max-1)/2)},(_,n)=>`<path d="M65 ${foot-2*(n+1)*scale}h3"/>`).join("");
-  const boat=i<2?boatMarker(foot-boatVolume*scale,volume===boatVolume):"";
-  const diagram=`<svg viewBox="0 17 96 98" aria-hidden="true"><defs><linearGradient id="clay${i}"><stop stop-color="${shade}"/><stop offset=".32" stop-color="${color}"/><stop offset=".79" stop-color="${color}"/><stop offset="1" stop-color="${shade}"/></linearGradient><linearGradient id="water${i}" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#9adcd3"/><stop offset=".16" stop-color="#53a5a1"/><stop offset="1" stop-color="#26766f"/></linearGradient><clipPath id="pot${i}"><path d="${body}"/></clipPath></defs>
-    <ellipse cx="47" cy="110" rx="33" ry="4" fill="#112620" opacity=".58"/>
-    <path d="${handle}" fill="none" stroke="${color}" stroke-width="5"/><path class="vessel-shell" d="${body}" fill="url(#clay${i})" stroke="#e1bf89" stroke-width="1.6"/>
-    <g clip-path="url(#pot${i})"><path d="M21 ${rim}h51v${foot-rim}H21Z" fill="#193c39" opacity=".88"/><rect class="vessel-water" x="21" y="${level}" width="51" height="${volume*scale}" fill="url(#water${i})"/>
-    ${volume?`<path d="M21 ${level}q7-1.7 13 0h26q7 1.3 13 0" fill="none" stroke="#d4eee1" stroke-width="1.65"/>`:""}<g class="vessel-ticks" fill="none" stroke="#c4dbcc" stroke-width=".85" opacity=".23">${ticks}</g>
-    <path d="M25 ${rim+4}v${Math.max(10,foot-rim-13)}" stroke="#c8e3bf" opacity=".3" stroke-linecap="round" stroke-width="2"/></g>
-    ${boat}<path d="M30 108q17 3 33 0" stroke="${color}" stroke-linecap="round" stroke-width="3"/></svg>`;
+  const ticks=Array.from({length:max+1},(_,n)=>{
+    const long=n===0||n===max||n%2===0;
+    return `<path d="M65 ${foot-n*step}h-${long?9:5}"/>`;
+  }).join("");
+  const cup=i===2,windowPath=cup?body:`M50 ${rim-3}h14q4 0 4 4v${foot-rim-2}q0 4-4 4H50q-4 0-4-4V${rim+1}q0-4 4-4Z`;
+  const diagram=`<svg viewBox="0 0 104 128" aria-hidden="true"><defs>
+    <linearGradient id="shell${i}"><stop stop-color="${edge}"/><stop offset=".28" stop-color="${highlight}"/><stop offset=".64" stop-color="${base}"/><stop offset="1" stop-color="${edge}"/></linearGradient>
+    <linearGradient id="water${i}" x2="0%" y2="100%"><stop stop-color="#64c9c5"/><stop offset="1" stop-color="#286d77"/></linearGradient>
+    <clipPath id="gauge${i}"><path d="${windowPath}"/></clipPath></defs>
+    <ellipse cx="50" cy="123" rx="33" ry="3" fill="#0c1919" opacity=".68"/>
+    <path d="${handle}" fill="none" stroke="${edge}" stroke-width="${i===0?4:7}"/><path d="${handle}" fill="none" stroke="${highlight}" stroke-width="${i===0?1.4:3}"/>
+    <path class="vessel-shell" d="${body}" fill="url(#shell${i})" stroke="${highlight}" stroke-width="1.5"/>
+    <path d="${windowPath}" fill="#263d41" stroke="${cup?highlight:"#e0bc7f"}" stroke-width="${cup?1.7:2.3}"/>
+    <g clip-path="url(#gauge${i})">
+      ${volume?`<rect x="10" y="${level}" width="74" height="${foot-level+6}" fill="url(#water${i})"/><path d="M12 ${level}h72" stroke="#c3ffed" stroke-width="1.8"/>`:""}
+      <g class="vessel-ticks" fill="none" stroke="#f5f1d9" stroke-width="1.6">${ticks}</g>
+    </g>${details}
+    ${cup?"":`<path d="M42 ${targetY}h12" stroke="#493623" stroke-width="3"/><path d="M42 ${targetY}h12" stroke="#ffd791" stroke-width="1.25"/>${boatMarker(targetY,volume===boatVolume)}`}
+    </svg>`;
   return `<button class="measure-jar${canReceive?" receiver":""}" data-water="${i}" aria-pressed="${selected}" aria-label="${vesselNames[i]}，水量 ${volume}，容量 ${max}，${i<2?"小船在 "+boatVolume+" 格":"用來倒水的量杯"}${canReceive?"，可倒入":""}" ${disabled?"disabled":""}>
     <span class="vessel-name">${vesselNames[i]}</span>${diagram}<span class="measure-number" aria-hidden="true"><b>${volume}</b><span> / ${max}</span></span></button>`;
 }

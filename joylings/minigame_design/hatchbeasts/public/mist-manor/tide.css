@@ -20,9 +20,9 @@
 .measure-row::after{content:"";position:absolute;z-index:-1;left:1%;right:1%;bottom:33px;height:3px;background:linear-gradient(90deg,transparent,#948261 14%,#948261 86%,transparent);border-radius:50%}
 .measure-jar{border:0;background:transparent;border-radius:9px;display:grid;grid-template-rows:auto 1fr auto;gap:3px;align-items:end;justify-items:center;min-width:0;padding:3px 0 1px;color:#e6d4b4}
 .measure-jar:disabled{opacity:1;cursor:default}
-.measure-jar svg{width:100%;height:auto;max-height:148px;fill:none;stroke:none;filter:drop-shadow(0 3px 2px #15221d99)}
-.measure-jar .vessel-name{font-size:14px;letter-spacing:.08em}
-.measure-number{color:#bfccbd;white-space:nowrap;font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.measure-jar svg{width:100%;height:auto;max-height:172px;fill:none;stroke:none;filter:drop-shadow(0 3px 2px #15221d99)}
+.measure-jar .vessel-name{font-size:18px;letter-spacing:.08em}
+.measure-number{color:#bfccbd;white-space:nowrap;font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .measure-number b{color:#f4e8c9;font-size:20px;font-weight:650}
 .boat-sail,.boat-hull{stroke:#553c26;stroke-width:1.2;stroke-linejoin:round}
 .boat-marker{filter:drop-shadow(0 1px 1px #19332fcc)}
@@ -34,7 +34,7 @@
 .rain-tools button,.voyage-tool,.chart-rail button{display:inline-flex;justify-content:center;align-items:center;gap:5px;min-height:44px;min-width:44px;padding:5px 12px;border:1px solid #9b906f;border-radius:8px;background:#30483d;color:#f4e3bd;font-size:14px}
 .rain-tools button:disabled,.voyage-tool:disabled,.chart-rail button:disabled{opacity:.45;cursor:default}
 .rain-tools button svg{width:21px;height:21px}.rain-tools .pour-undo{border:0;border-radius:50%;background:none;padding:5px;color:#e2d3ac}.rain-tools .pour-undo svg{transform:scaleX(-1)}
-.pour-line{margin:0;color:#f1e7c9;font-size:15px}
+.pour-line{margin:0;color:#f1e7c9;font-size:18px}
 .staff-panel{width:min(100%,280px);padding:10px;background:radial-gradient(ellipse at 60% 40%,#515e49,#303e32)}
 .staff-panel svg{width:100%;height:auto}
 .float-box,.press-bed,.ticket-proof{width:min(100%,360px);padding:clamp(8px,2vw,18px)}
@@ -55,9 +55,10 @@
 .ferry-clip>svg{width:38%;height:auto;color:#ad9771;opacity:.65;transform:rotate(-8deg)}
 .ferry-clip i{position:absolute;left:42%;top:14%;width:18%;height:35%;background:linear-gradient(90deg,#756344,#d2bd89 37%,#9d8456 73%,#6a5e48);border:1px solid #4a4435;border-radius:18% 18% 40% 40%;box-shadow:1px 3px 5px #28271e99}
 @media(hover:hover){.measure-jar:not(:disabled):hover .vessel-shell{stroke:#f5dcaa;stroke-width:2.5}.wood-block:not(:disabled):hover,.print-tools button:not(:disabled):hover,.paper-pick:hover{outline:1px solid #ebd29a;outline-offset:1px}}
-@media(max-height:530px) and (orientation:landscape){.window-view{max-width:calc((100svh - 172px)*1.5)}.measure-jar svg{max-height:92px}.rain-bench{padding-block:6px}.press-bed .tide-print{max-width:164px}.press-bed,.ticket-proof{padding:6px}.ink-tray,.print-tools{margin-top:5px}.staff-panel{max-width:200px}}
+@media(max-height:530px) and (orientation:landscape){.window-view{max-width:calc((100svh - 172px)*1.5)}.measure-jar svg{max-height:122px}.rain-bench{padding-block:6px}.press-bed .tide-print{max-width:164px}.press-bed,.ticket-proof{padding:6px}.ink-tray,.print-tools{margin-top:5px}.staff-panel{max-width:200px}}
 @media(prefers-reduced-motion:reduce){.curtain{transition:none}}
 
+.stage.practicing #inspect[data-view=rainPractice]{background:linear-gradient(90deg,#101416ed,#14181bcb 45%,#0c1012ed),url("tide-cistern.webp?v=11") center/cover}
 .stage.practicing #pack{visibility:hidden}.stage.practicing #inspect{padding-inline:clamp(6px,2vw,18px)}
 .measure-jar[aria-pressed=true] .vessel-name::after,.measure-jar.receiver .vessel-name::after{display:inline-block;margin-left:.25em;font-family:system-ui,sans-serif;font-weight:700}.measure-jar[aria-pressed=true] .vessel-name::after{content:"↑";color:#f6d289}.measure-jar.receiver .vessel-name::after{content:"↓";color:#bde8cf}
 .game:has(.stage.practicing) :is(.turnbar,#replay){visibility:hidden}

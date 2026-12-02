@@ -3,6 +3,12 @@
   background:linear-gradient(90deg,#101416ed,#14181bcb 45%,#0c1012ed),var(--room-view) center/cover;
   padding:14px 56px 16px 16px;
 }
+/* A torch close-up looks back onto the live room, including its shadow mask. */
+.stage.inspecting.shaded-room .world{display:block;width:auto;min-width:100%;aspect-ratio:3/2}
+.stage.inspecting.shaded-room.moon-room .world{width:100%;aspect-ratio:auto}
+.stage.inspecting.shaded-room #inspect{background:rgb(0 0 0 / .52)}
+.shaded-room:has(#inspect[data-view=clue]:not([hidden])) #objects .prop{visibility:hidden}
+.shaded-room #inspect[data-view=clue] .rune{background:radial-gradient(ellipse closest-side,#3f4031 20%,#22251b 67%,transparent 100%);border:0;box-shadow:none}
 #inspect .panel{width:min(100%,620px);background:transparent;border:0;box-shadow:none;padding:4px 0}
 #inspect .panel-head{margin:0 0 8px;min-height:44px}
 #inspect .panel-head h2{font-weight:500;font-size:clamp(16px,2vw,21px);color:#e5ddca;text-shadow:0 2px 4px #090b0b;letter-spacing:.15em}

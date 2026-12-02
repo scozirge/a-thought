@@ -99,7 +99,7 @@ function balance(w){
 }
 function recipe(){
   const ticks=ids=>ids.map(i=>`<b>${hooks[i]}</b>`).join('<i>＋</i>');
-  return `<div class="rubbing recipe">${relationships.map(([pair,single])=>`<div class="recipe-row" role="img" aria-label="第${pair[0]+1}與第${pair[1]+1}鉤合起來同第${single+1}鉤等重"><span>${ticks(pair)}</span><svg viewBox="0 0 50 30" aria-hidden="true"><path d="M5 8h40m-20 0-5 16h10zM6 9l-4 10h8zM44 9l-4 10h8z" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>${ticks([single])}</span></div>`).join("")}</div>`;
+  return `<div class="rubbing recipe">${relationships.map(([pair,single])=>`<div class="recipe-row" role="img" aria-label="第${pair[0]+1}與第${pair[1]+1}鉤合起來同第${single+1}鉤等重"><span>${ticks(pair)}</span><b class="equal-mark" aria-hidden="true">＝</b><span>${ticks([single])}</span></div>`).join("")}</div>`;
 }
 function birdClock(w){
   const hookRow=w.slots.map((id,i)=>`<button data-hook="${i}" class="clock-hook" aria-label="第${i+1}鉤，${id===null?"空":charms[id].name}" ${id===null||w.bird?"disabled":""}><b>${hooks[i]}</b><span>${id===null?"∪":charm(id)}</span></button>`).join("");

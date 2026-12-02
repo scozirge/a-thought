@@ -211,6 +211,7 @@ function scene(){
   $("#left").hidden=inGarden||onRiver||onShore||inAlley||ended;$("#right").hidden=inWing&&!forward;
   $("#hint").hidden=ended;
   const shadow=alcove();
+  $(".stage").classList.toggle("shaded-room",searchable());
   world.classList.toggle("flash",searchable()&&state.equipped);
   world.classList.toggle("local-shadow",Boolean(shadow));
   if(shadow)for(const key of ["x","y","rx","ry"])world.style.setProperty("--shade-"+key,shadow[key]+"%");
@@ -246,6 +247,7 @@ function visit(room){
   if((room==="shore"||Object.hasOwn(willow.rooms,room))&&!t.charted.landed)return;
   if(finale.inChapter(room)&&!t.charted.willow.works.out)return;
   if(room==="canalRoad"&&!state.wing.final.escaped)return;
+  state.equipped=false;
   state.wing.room=room;bagOpen=false;lastObject="";beamAt(50,52);closePanel(false);save();scene();
   if(room==="shore"&&gateToRise){
     objects.querySelector('[data-object="cable"]')?.classList.add("gate-just-opened");gateToRise=false;
@@ -360,7 +362,10 @@ function chooseTile(i){
   selectTile(selected===i?null:i);
 }
 function mirrorPanel(){
-  work.innerHTML=puzzles.optics(state.mirrors);
+  const next=mirrorDone()?`<div class="mirror-result">
+    <p tabindex="-1">三顆水晶亮了。我看見窗簾繩也動了。</p>
+    <button type="button" data-do="seeWindow">走到窗邊</button></div>`:"";
+  work.innerHTML=puzzles.optics(state.mirrors)+next;
 }
 function hint(){
   if(view==="reflectionPractice"){tell(beacon.hints.reflection);return;}
@@ -432,6 +437,7 @@ function panelAction(action){
     pack.querySelector("[data-item]")?.focus({preventScroll:true});return;
   }
   if(action==="moth")show("moth");
+  if(action==="seeWindow"&&view==="mirror"&&mirrorDone())unveilWindow();
 }
 pack.addEventListener("click",e=>{
   const button=e.target.closest("button");if(!button)return;
@@ -463,7 +469,8 @@ pack.addEventListener("click",e=>{
   }
   if(button.dataset.item==="torch"&&state.torch){
     state.equipped=!state.equipped;bagOpen=false;
-    if(unlitMoonRoom()&&!state.equipped&&view)closePanel(false);
+    const needsBeam=unlitMoonRoom()||view==="clue"||view===alcove()?.object;
+    if(view&&!state.equipped&&needsBeam)closePanel(false);
     if(searchable())beamAt(50,52);
     save();scene();pack.querySelector("[data-item]").focus({preventScroll:true});return;
   }
@@ -765,8 +772,9 @@ inspect.addEventListener("click",e=>{
   if("slot" in b.dataset){if(performance.now()>ignoreTileClick)chooseTile(Number(b.dataset.slot));return;}
   if("mirror" in b.dataset&&!mirrorDone()){
     const i=Number(b.dataset.mirror);state.mirrors[i]=1-state.mirrors[i];
-    if(mirrorDone()){unveilWindow();return;}
-    save();mirrorPanel();work.querySelector(`[data-mirror="${i}"]`).focus({preventScroll:true});
+    save();mirrorPanel();
+    const next=mirrorDone()?work.querySelector(".mirror-result p"):work.querySelector(`[data-mirror="${i}"]`);
+    next.focus({preventScroll:true});
   }
 
 });
