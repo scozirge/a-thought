@@ -80,10 +80,14 @@ function restore(){
 function save(){try{
   const record=chapterPreview?{room:state.wing.room,final:state.wing.final,craft:state.wing.tide.charted.willow,equipped:state.equipped}:state;
   localStorage.setItem(storage,JSON.stringify(record));}catch{/* Session-only play. */}}
-function tell(message){
+function tell(message,failure=""){
   clearTimeout(hintTimer);
   const el=$("#tip");
-  el.classList.remove("fading");el.textContent=message;el.hidden=!message;
+  el.classList.remove("fading");el.classList.toggle("failed",Boolean(failure));
+  const label=el.querySelector(".failure-label");
+  label.hidden=!failure;label.querySelector("span").textContent=failure;
+  el.querySelector(".tip-message").textContent=message;
+  el.hidden=!message;
   if(message)hintTimer=setTimeout(()=>{
     el.classList.add("fading");
     hintTimer=setTimeout(()=>{el.hidden=true;},1200);
@@ -313,10 +317,10 @@ function enterDigit(k){
   else if(/^\d$/.test(k))typed=(typed.length===3?"":typed)+k;
   else return;
   work.querySelectorAll(".dial b").forEach((el,i)=>{el.textContent=typed[i]??"·";});
-  if(typed.length!==3)return;
+  if(typed.length!==3){if($("#tip").classList.contains("failed"))tell("");return;}
   if(typed===answer){state.code=true;goHall();return;}
   const dial=$(".dial");dial.classList.remove("shake");void dial.offsetWidth;dial.classList.add("shake");
-  tell(doorHint);
+  tell("我輸入的密碼不對。再試一次。","開鎖失敗");
 }
 function tileLabel(i){
   return `第 ${Math.floor(i/cols)+1} 排，第 ${i%cols+1} 格${state.board[i]===i?"，已歸位":""}`;
@@ -488,7 +492,7 @@ function reflectAction(b,v){
   else if(refFlip!==undefined)beacon.adjust(v.reflection,"flip",Number(refFlip));
   else if(refPlace!==undefined)beacon.adjust(v.reflection,"place",Number(refPlace));
   else if(voyage==="align"){
-    if(!beacon.mirrored(v.reflection)){tell("我對著窗看，倒影的位置或朝向還差一點。");return;}
+    if(!beacon.mirrored(v.reflection)){tell("我得再對一下位置和方向。","對齊失敗");return;}
     v.answered=true;tell("我抬頭，三盞岸燈都亮了。");
   }
 }
@@ -509,9 +513,9 @@ function tideAction(b){
     if(b.dataset.ink&&tide.inks.includes(b.dataset.ink)&&!t.layers.includes(b.dataset.ink))t.layers.push(b.dataset.ink);
     else if(action==="undo")t.layers.pop();
     else if(action==="cut"&&t.layers.length===4){
-      if(!t.paper){tell("我掌心沾了墨。底下只有試印布。");return;}
-      if(!tide.truePrint(t.layers)){tell("我把兩張疊起來。風景不一樣。");return;}
-      t.ticket=true;tell("我接住剛裁下來的船票。");
+      if(!t.paper){tell("我還缺票紙，得先去雨水秤拿。","裁票失敗");return;}
+      if(!tide.truePrint(t.layers)){tell("我印錯順序了，可以退一層重印。","裁票失敗");return;}
+      t.ticket=true;tell("我裁好船票了！");
     }else return;
   }else if(view==="mooring"&&action==="sail"&&t.ticket){
     t.departed=true;visit("river");tell("我回頭時，岸上的燈熄了。");return;
@@ -520,7 +524,7 @@ function tideAction(b){
     if(view==="chart"&&"sailNode" in b.dataset&&!v.arrived){
       const message=beacon.advance(v,Number(b.dataset.sailNode));
       if(v.arrived){visit("bellTower");tell("我從船頭跨上引航塔的石階。");return;}
-      if(message)tell(message);
+      if(message)tell(message,"靠岸失敗");
     }else if(view==="chart"&&b.dataset.voyage==="undoRoute"&&!v.arrived&&v.path.length>1)v.path.pop();
     else if(view==="reflection"&&b.dataset.voyage==="land"&&v.answered){land();return;}
     else if(view==="reflection"){reflectAction(b,v);if(v.answered)scene();}
@@ -551,7 +555,13 @@ function tideAction(b){
         save();renderPack();returnView="";show("register");tell(message);
         pack.querySelector("[data-carbon]")?.classList.add("just-found-patch");return;
       }
-      if(message)tell(message);
+      if(message){
+        let failure="";
+        if(reelMotion==="jammed")failure="開抽屜失敗";
+        if(view==="governor"&&b.dataset.works==="release"&&!craft.works.released)failure="開閘失敗";
+        if(view==="sailcloth"&&b.dataset.patchCell!==undefined)failure="放補紙失敗";
+        tell(message,failure);
+      }
     }
     else return;
   }else return;
@@ -570,7 +580,7 @@ function wingAction(b){
       const i=Number(b.dataset.weigh);
       if(w.pans[i]===w.pan)w.pans[i]=-1;
       else if(w.pans.filter(p=>p===w.pan).length<2)w.pans[i]=w.pan;
-      else{tell("我再放一個，砝碼就要滑出盤沿了。");return;}
+      else{tell("這邊放滿了，我得先拿起一個砝碼。","放砝碼失敗");return;}
       const imprint=wing.imprint(w.pans);
       if(imprint&&!w.records.includes(imprint)){w.records.push(imprint);tell("我在天平底下摸到一道新壓痕。");}
     }else return;
@@ -581,10 +591,10 @@ function wingAction(b){
       if(empty<0||w.slots.includes(i))return;
       w.slots[empty]=i;
     }else if(b.dataset.wingAction==="wind"){
-      if(!w.bolt){tell("我轉不動。齒輪下面卡著銅栓。");return;}
+      if(!w.bolt){tell("我轉不動，齒輪被銅栓卡住了。","上發條失敗");return;}
       if(!wing.fits(w.slots)){
         const face=$(".clock-case");face.classList.remove("shake");void face.offsetWidth;face.classList.add("shake");
-        tell("我才轉了半圈，發條就抵住了。");return;
+        tell("我得重新排掛鉤上的砝碼。","上發條失敗");return;
       }
       w.bird=true;tell("我看著木鳥飛出鐘門，拐進走廊。");
     }else return;
@@ -596,7 +606,7 @@ function wingAction(b){
       if(w.notes.every((v,i)=>v===wing.flight[i])){
         w.finished=true;visit("courtyard");tell("我推開玻璃門，看見木鳥停在庭院的枝頭。");return;
       }
-      tell("我敲完最後一下，門還是推不動。");
+      tell("我敲的順序不對，再試一次。","開門失敗");
     }
   }else return;
   save();drawPanel();
@@ -720,8 +730,9 @@ function finalAction(data){
     f.escaped=true;visit("canalRoad");return;
   }
   const msg=finale.act(f,finalUI,view,data);
-  save();drawPanel();renderPack();if(msg)tell(msg);
-  if(data.final==="send"&&!f.open)work.querySelector(".beast-altar")?.classList.add("jammed");
+  const failed=data.final==="send"&&!f.open;
+  save();drawPanel();renderPack();if(msg)tell(msg,failed?"開門失敗":"");
+  if(failed)work.querySelector(".beast-altar")?.classList.add("jammed");
   const key=Object.keys(data).find(k=>["final","drum","slide","pane","ring","zone","thread"].includes(k));
   if(key){const same=work.querySelector(`[data-${key.replace(/[A-Z]/g,c=>"-"+c.toLowerCase())}="${data[key]}"]:not(:disabled)`);(same||work.querySelector("button:not(:disabled)")||$("#close")).focus({preventScroll:true});}
 }
@@ -730,7 +741,7 @@ function pencilMark(button,e){
   const [ox,oy,w,h]=window.MoonPrints.bounds(finalUI.zone);
   const [x,y]=e.detail===0?window.MoonPrints.keyboardSite(finalUI.landmark,phase,finalUI.zone):[ox+(e.clientX-r.left)/r.width*w,oy+(e.clientY-r.top)/r.height*h];
   const f=state.wing.final,before=f.marks.length,msg=window.MoonPrints.compare(f,x,y);
-  if(msg)tell(msg);
+  if(msg)tell(msg,f.marks.length===before?"這裡沒有不同":"");
   if(f.marks.length===before){
     if(msg){button.style.setProperty("--tap-x",(x-ox)*100/w+"%");button.style.setProperty("--tap-y",(y-oy)*100/h+"%");button.classList.remove("missed");void button.offsetWidth;button.classList.add("missed");}
     return;
@@ -754,6 +765,7 @@ work.addEventListener("keydown",e=>{
 });
 inspect.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b||b.disabled)return;
+  if($("#tip").classList.contains("failed"))tell("");
   if(b.id==="close"){closePanel();return;}
   if(Object.hasOwn(finale.names,view)){
     if(b.dataset.exposure!==undefined)pencilMark(b,e);else finalAction(b.dataset);
