@@ -1,0 +1,224 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const suspendPage = require('./suspend-page.cjs');
+const {bank, checkQuestion, retiredHand, checkPie, classNames} = require('./questions.cjs');
+const base = new URL(process.env.LENS_URL || 'http://127.0.0.1:18136/');
+const out = path.resolve(__dirname,'../artifacts/browser/classroom-online');
+const freezeSeconds = Number(process.env.LENS_FREEZE_SECONDS || 0);
+const ending = '除了讓別人認識自己很重要以外，去了解別人也非常重要。';
+(async () => {
+  fs.mkdirSync(out,{recursive:true});
+  const browser = await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding']});
+  const devices=[];
+  async function device(url,phone=false) {
+    const ctx=await browser.newContext(phone ? {viewport:{width:390,height:844},isMobile:true,hasTouch:true} : {viewport:{width:1140,height:850}});
+    await ctx.addInitScript(()=>{
+      const native=WebSocket.prototype.send;
+      WebSocket.prototype.send=function(frame){ if (!window.holdClassVote) return native.call(this,frame); };
+    });
+    const page=await ctx.newPage(), d={ctx,page,errors:[],sockets:0}; devices.push(d);
+    page.on('pageerror',e=>d.errors.push(e.message));page.on('websocket',s=>{if(s.url().startsWith('wss://'))d.sockets++;});
+    await page.goto(url); return d;
+  }
+  const wait = (d,fn,arg) => d.page.waitForFunction(fn,arg,{timeout:150000,polling:90});
+  const phase = (d,value) => wait(d,p=>window.lensModel?.handset?.phase===p,value);
+  const turn = (d,value) => wait(d,t=>window.lensModel?.linkState==='online' && window.lensModel?.handset?.turn===t,value);
+  const snap = d => d.page.evaluate(()=>window.lensModel);
+  const click = (d,id) => d.page.locator('#'+id).click();
+  async function vote(d,value) {
+    await d.page.locator('#answers button').nth(value).click(); await click(d,'handset-next');
+  }
+  try {
+    const pc1=await device(base.href);
+    await click(pc1,'role-audience'); await wait(pc1,()=>window.lensModel?.directory==='ready');
+    assert.equal(await pc1.page.locator('#open-settings').isVisible(),false);
+    const host=await device(base.href,true); await click(host,'role-host'); await phase(host,'roster');
+    await wait(host,()=>window.lensModel.linkState==='online');
+    assert.deepEqual((await snap(host)).handset.names,classNames);
+    // Restore a known five-card hand on the isolated test phone to cover every option count over Photon.
+    const cards=[14,11,13,15,3].map(number=>({question:bank[number-1],answer:-1,shown:false,before:{},after:{}}));
+    await host.page.evaluate(hand=>{
+      const key='friend-lens.v1.lesson-v2', course=JSON.parse(sessionStorage.getItem(key));
+      course.students=[{name:'A',completed:0,cards:hand},{name:'小晴',completed:0,cards:[]}];
+      course.selected=0;
+      sessionStorage.setItem(key,JSON.stringify(course));
+    },cards);
+    await host.page.reload({waitUntil:'domcontentloaded'}); await phase(host,'roster');
+    assert.deepEqual((await snap(host)).handset.names,['A','小晴']);
+    assert.deepEqual(await host.page.locator('#class-student option').allTextContents(),['A','小晴',...classNames]);
+    await wait(host,()=>window.lensModel.linkState==='online');
+    const code=(await snap(host)).code; assert.match(code,/^\d{6}$/);
+    const other=await device(base.href,true); devices.pop();
+    await click(other,'role-host'); await wait(other,()=>window.lensModel?.linkState==='online');
+    const otherCode=(await snap(other)).code; assert.notEqual(otherCode,code);
+    const list=pc1.page.locator('#guest-rooms');
+    await list.locator('[data-code="'+otherCode+'"]').waitFor({timeout:60000});
+    await list.locator('[data-code="'+code+'"]').click();
+    await phase(pc1,'pick'); assert.equal((await snap(pc1)).code,code);
+    await click(other,'class-start'); await other.page.locator('#answers button').first().click();
+    const resumed=await other.ctx.newPage();
+    await resumed.goto(base.href); await resumed.locator('#role-host').click();
+    await resumed.waitForFunction(code=>window.lensModel?.linkState==='online' && window.lensModel.code===code,otherCode,{timeout:90000});
+    await other.page.waitForURL('**/?stage=moved');
+    assert.equal(await other.page.locator('#class-back').isVisible(),false);
+    assert.equal(await resumed.evaluate(()=>window.lensModel.handset.choice),0);
+    await other.ctx.close();
+    console.log('PASS 兩支房主各開一房，台下從即時清單選房；同一房主在新分頁接手會保留當題，原分頁退出控制。');
+    const invite=new URL(base); invite.searchParams.set('class',code);
+    const pc0=await device(invite.href); await phase(pc0,'pick');
+    const pcs=[pc0,pc1];
+    for(let id=0;id<2;id++) {
+      await pcs[id].page.locator('#guest-name').selectOption(String(id));await click(pcs[id],'guest-bind');await phase(pcs[id],'roster');
+      assert.equal((await snap(pcs[id])).handset.self,id);
+    }
+    const obsoleteTurn=await host.page.evaluate(cards=>{
+      const key='friend-lens.v1.lesson-v2', course=JSON.parse(sessionStorage.getItem(key));
+      course.phase='play'; course.selected=1; course.students[1].cards=cards; course.students[1].completed=1;
+      course.turn+=3; course.revision+=5;
+      sessionStorage.setItem(key,JSON.stringify(course)); return course.turn;
+    },retiredHand(0));
+    await host.page.reload({waitUntil:'domcontentloaded'});
+    for(const d of devices) {
+      await turn(d,obsoleteTurn+1);
+      const recovered=await snap(d);
+      checkQuestion(recovered.handset); assert.equal(recovered.code,code);
+      assert.equal(recovered.handset.name,'小晴'); assert.equal(recovered.handset.number,1);
+      assert.equal(recovered.handset.received,0); assert.equal(recovered.handset.correct,-1);
+    }
+    await click(host,'class-back'); await phase(host,'roster');
+    console.log('PASS 原房號、座位與名字接回，海報題及舊票換成指定題後同步到兩台電腦。');
+    const history=[new Map(),new Map()];
+    for(let id=0;id<2;id++) {
+      await host.page.locator('#class-student').selectOption(String(id));await click(host,'class-start');
+      for(let n=0;n<5;n++) {
+        const v=(await snap(host)).handset, count=v.question.choices.length;
+        checkQuestion(v);
+        const correct=count-1, voter=pcs[1-id];
+        await Promise.all(pcs.map(p=>turn(p,v.turn)));
+        assert.ok(v.question.text.startsWith(v.name+' '));
+        for(const d of devices) {
+          assert.equal(await d.page.locator('#question').innerText(),v.question.text);
+          assert.deepEqual(await d.page.locator('#answers button').allTextContents(),v.question.choices);
+        }
+        if(id===0 && n===0) {
+          assert.equal(v.question.text,'A 如果有更多時間，會想要學什麼？');
+          assert.deepEqual(v.question.choices,['樂器','程式','畫畫','運動']);
+          await host.page.screenshot({path:path.join(out,'named-study.png')});
+          await click(host,'class-local');assert.equal(await host.page.locator('#ballot-title').innerText(),v.question.text);await click(host,'ballot-back');
+        }
+        if(id===0 && n===1) {
+          assert.deepEqual(v.question.choices,['紅色','藍色','黃色','粉紅色','綠色','橘色']);
+          await host.page.screenshot({path:path.join(out,'six-colors.png')});
+        }
+        await host.page.locator('#answers button').nth(correct).click(); history[id].set(v.question.text,correct);
+        assert.equal((await snap(pcs[id])).handset.canVote,false);
+        assert.equal((await snap(voter)).handset.correct,-1);assert.equal((await snap(voter)).handset.choice,-1);
+        const guess=id===0?(correct+1)%count:correct;
+        if(id===0 && n===1) await voter.page.evaluate(()=>{window.holdClassVote=true;});
+        await vote(voter,guess);
+        if(id===0 && n===1) {
+          await wait(voter,()=>window.lensModel.pending);
+          await voter.page.reload({waitUntil:'domcontentloaded'});
+        }
+        await wait(host,()=>window.lensModel.handset.received===1);
+        if(id===1 && n===1) {
+          await host.page.reload({waitUntil:'domcontentloaded'});await turn(host,v.turn);
+          await Promise.all(pcs.map(p=>turn(p,v.turn)));
+          assert.equal((await snap(host)).handset.choice,correct);assert.equal((await snap(host)).handset.received,1);
+        }
+        if(id===1 && n===2 && freezeSeconds>0) {
+          const resume=await suspendPage(host.page);
+          await new Promise(resolve=>setTimeout(resolve,freezeSeconds*1000));
+          await resume();
+          await turn(host,v.turn);
+          await Promise.all(pcs.map(p=>turn(p,v.turn)));
+          assert.equal((await snap(host)).handset.received,1);
+          console.log('房主分頁暫停 '+freezeSeconds+' 秒後恢復，原題和已收的票都有保留。');
+        }
+        await click(host,'handset-next');await wait(voter,c=>window.lensModel.handset.correct===c,correct);
+        const shares=(await snap(voter)).handset.percents;
+        assert.equal(shares.length,count);assert.equal(shares[guess],100);
+        if (id===0 && n===0) {
+          for (const d of devices) {
+            await wait(d,c=>window.lensModel.handset.correct===c,correct);
+            const state=(await snap(d)).handset;
+            await checkPie(d.page,state,state.name);
+            assert.equal(await d.page.locator('#class-back').isVisible(),d===host);
+            assert.equal(await d.page.locator('#handset-next').isVisible(),d===host);
+          }
+          await host.page.reload({waitUntil:'domcontentloaded'}); await turn(host,v.turn);
+          const restored=(await snap(host)).handset; await checkPie(host.page,restored,restored.name);
+          await click(host,'class-back'); await phase(host,'roster');
+          assert.equal((await snap(host)).handset.name,'小晴');
+          await click(host,'class-start'); await phase(host,'play');
+          const handoff=(await snap(host)).handset;
+          assert.equal(handoff.name,'小晴'); assert.equal(handoff.number,1);
+          await Promise.all(pcs.map(p=>turn(p,handoff.turn)));
+          await click(host,'class-back'); await phase(host,'roster');
+          await host.page.locator('#class-student').selectOption('0'); await click(host,'class-start');
+          assert.equal((await snap(host)).handset.number,2);
+        } else await click(host,'handset-next');
+      }
+    }
+    await click(host,'class-review');
+    const pairs=new Set();
+    for(let n=0;n<10;n++) {
+      const v=(await snap(host)).handset;await Promise.all(pcs.map(p=>turn(p,v.turn)));
+      checkQuestion(v);
+      const correct=history[v.target].get(v.question.text), key=v.target+'/'+v.question.text;
+      assert.ok(!pairs.has(key));pairs.add(key);assert.ok(Number.isInteger(correct));
+      for(let p=0;p<2;p++) {
+        const gv=(await snap(pcs[p])).handset;
+        assert.equal(gv.question.text,v.question.text);assert.equal(await pcs[p].page.locator('#question').innerText(),v.question.text);
+        assert.equal(gv.canVote,true);assert.equal(gv.correct,-1);assert.equal(gv.scores,null);assert.equal(gv.percents,null);
+        const right=v.target===0 ? p!==v.target : p===v.target;
+        await vote(pcs[p],right?correct:(correct+1)%v.question.choices.length);
+      }
+      await wait(host,()=>window.lensModel.handset.received===2);await click(host,'handset-next');
+    }
+    for(const d of devices) {await phase(d,'sealed');assert.equal((await snap(d)).handset.scores,null);}
+    for(const p of pcs) assert.ok(!(await p.page.locator('#class-score-back').isVisible()));
+    await click(host,'class-score-back');
+    for(const d of devices) {await phase(d,'before');const s=(await snap(d)).handset.scores;assert.deepEqual(s.map(x=>x.beforePercent),[0,100]);assert.ok(s.every(x=>x.afterPercent===-1 && x.beforeTotal===5));}
+    await click(host,'class-score-back');
+    for(const d of devices) {await phase(d,'after');const s=(await snap(d)).handset.scores;assert.deepEqual(s.map(x=>x.afterPercent),[100,0]); assert.ok(s.every(x=>x.afterTotal===5));}
+    await pc0.page.screenshot({path:path.join(out,'audience-results.png')});
+    await click(host,'class-score-back');
+    for(const d of devices) {await phase(d,'end');assert.equal(await d.page.locator('#class-score-title').innerText(),ending);assert.ok(d.sockets>0);assert.deepEqual(d.errors,[]);}
+    console.log('PASS 一支房主手機＋兩台 Photon 電腦，兩輪逐人投票、刷新補票與回房、試題保密、全班同步公布課前課後百分比與結語。');
+    for (const pc of pcs) assert.equal(await pc.page.locator('#open-settings').isVisible(),false);
+    async function resetLesson() {
+      await click(host,'open-settings'); await click(host,'advanced-settings'); await click(host,'open-reset');
+      await host.page.locator('#reset-text').fill('清除全部作答'); await click(host,'confirm-reset');
+    }
+    await resetLesson();
+    for (const d of devices) { await phase(d,'roster'); assert.equal((await snap(d)).code,code); }
+    for (let i=0;i<2;i++) assert.equal((await snap(pcs[i])).handset.self,i);
+    await host.page.locator('#class-student').selectOption({label:'A'});
+    await click(host,'class-start'); await phase(pc1,'play');
+    await pc1.page.evaluate(()=>{window.holdClassVote=true;});
+    await vote(pc1,1); await wait(pc1,()=>window.lensModel.pending);
+    const resumeVoter=await suspendPage(pc1.page);
+    try {
+      await click(host,'class-back'); await phase(host,'roster');
+      await resetLesson();
+    } finally { await resumeVoter(); }
+    await phase(pc1,'roster');
+    await pc1.page.evaluate(()=>{window.holdClassVote=false;});
+    assert.equal((await snap(pc1)).pending,false);
+    await click(host,'class-start'); await phase(pc1,'play'); assert.equal((await snap(host)).handset.received,0);
+    await vote(pc1,1); await wait(host,()=>window.lensModel.handset.received===1);
+    await click(host,'class-back'); await phase(host,'roster');
+    await click(host,'open-settings'); await click(host,'manage-students');
+    await host.page.locator('#remove-student').selectOption({label:'A'}); await click(host,'review-removal'); await click(host,'confirm-removal');
+    await phase(pc0,'pick'); await phase(pc1,'roster'); assert.equal((await snap(pc1)).handset.self,0);
+    await click(host,'class-start'); await phase(pc1,'play'); assert.equal((await snap(host)).handset.received,0);
+    assert.equal((await snap(host)).handset.name,'小晴'); assert.equal((await snap(pc1)).handset.canVote,false);
+    console.log('PASS 房主清除兩輪後保留房號與座位，台下同步回到名單；移除台上學生後釋出原座位，其餘電腦沒有換錯人。');
+  } catch(e) {
+    for(const d of devices) {try { const m=await snap(d); console.error('Device status',m?.linkState,m?.notice,m?.handset?.phase,m?.handset?.turn,m?.handset?.received,d.errors); } catch{} }
+    throw e;
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

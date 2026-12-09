@@ -1,6 +1,6 @@
 import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, FlaskConical, Flashlight, Gamepad2, Music2, PencilRuler, Sprout } from 'lucide-react';
 import { assetUrl } from '@/lib/assets';
-import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL } from '@/lib/release';
+import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL, FRIEND_LENS_PUBLIC_URL } from '@/lib/release';
 import { CourseHeader, UnitIcon } from './course-ui';
 import { activities, potionChallenges, potionRetrospective, puzzlePartyRetrospective, redBlueQuestions, units } from './course-data';
 import weaponQuestions from './red-blue-battle/weapon-questions.json';
@@ -18,6 +18,10 @@ export default function ClassroomHome() {
               遊戲<span className="crayon-underline">設計</span>
             </h1>
             <div className="catalog-actions">
+              <a className="course-button" href={FRIEND_LENS_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+                玩朋友放大鏡
+                <ArrowUpRight size={18} aria-hidden="true" />
+              </a>
               <a className="course-button" href={MIST_MANOR_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
                 <Flashlight size={20} aria-hidden="true" />
                 玩霧宅
@@ -484,6 +488,17 @@ export default function ClassroomHome() {
             </a>
             <div className="activity-content">
               <p className="catalog-question-context">一人找線索，一人記住它出現的位置。每走進一個新房間就換手，看看先前找到的線索能用在哪裡。</p>
+            </div>
+          </section>
+
+          <section className="twelfth-course" id="twelfth-course" aria-labelledby="twelfth-course-title">
+            <h2 id="twelfth-course-title">第 12 週課程</h2>
+            <a className="unit-card card-green" href={FRIEND_LENS_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+              <span className="sixth-game-copy"><span className="unit-title">朋友放大鏡</span><span className="unit-meta">猜猜看，朋友會選哪一個？</span></span>
+              <ArrowUpRight size={22} aria-hidden="true" />
+            </a>
+            <div className="activity-content">
+              <p className="catalog-question-context">第一輪輪流拿手機上台，每人最多答 5 題，台下用電腦猜。第二輪換大家一起答，看看還記得多少。 <a href={`${FRIEND_LENS_PUBLIC_URL}questions.html`} target="_blank" rel="noopener noreferrer">看全部 18 題</a></p>
             </div>
           </section>
 

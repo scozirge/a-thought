@@ -1,0 +1,14 @@
+Builds/
+artifacts/
+node_modules/
+unity-game/Library/
+unity-game/Logs/
+unity-game/Temp/
+unity-game/obj/
+unity-game/UserSettings/
+unity-game/Packages/
+unity-game/ProjectSettings/
+unity-game/Assets/Photon/
+unity-game/Assets/Photon.meta
+unity-game/*.csproj
+unity-game/*.sln*

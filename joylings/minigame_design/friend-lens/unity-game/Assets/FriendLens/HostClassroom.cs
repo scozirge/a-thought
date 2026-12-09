@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace FriendLens
+{
+    [Serializable] public sealed class LessonCard
+    {
+        public Question question;
+        public int answer = -1;
+        public bool shown;
+        public Dictionary<int, int> before = new Dictionary<int, int>(), after = new Dictionary<int, int>();
+    }
+
+    [Serializable] public sealed class ClassStudent
+    {
+        public string name;
+        public int completed;
+        public bool attended;
+        public List<LessonCard> cards = new List<LessonCard>();
+    }
+
+    [Serializable] public sealed class RecallQuestion { public int student, entry; }
+    public sealed class Understanding
+    {
+        public string name;
+        public int beforeRight, beforeTotal, beforePercent;
+        public int afterRight, afterTotal, afterPercent = -1;
+    }
+
+    public sealed class ClassroomView
+    {
+        public string phase, name;
+        public int revision, turn, selected, number, total, completed, people, subjects, received, expected;
+        public int self = -1, target = -1, choice = -1, correct = -1;
+        public bool canStart, canReview, canVote, canAdvance;
+        public string[] names, removedPresets;
+        public int[] waiting, counts, percents;
+        public Question question;
+        public Understanding[] scores;
+    }
+
+    [Serializable] public sealed class HostClassroom
+    {
+        public const int BatchSize = 5;
+        public int version = 2, revision, turn, selected = -1, reviewIndex, rosterVersion, resetVersion;
+        public string phase = "roster", book = Guid.NewGuid().ToString("N");
+        public List<ClassStudent> students = new List<ClassStudent>();
+        public List<string> removedPresets = new List<string>();
+        public List<RecallQuestion> review = new List<RecallQuestion>();
+        public Session connection;
+        public Dictionary<string, int> bindings = new Dictionary<string, int>();
+        [NonSerialized] string[] presetNames = Array.Empty<string>();
+
+        public static HostClassroom Open(QuestionBank bank, string json, string[] presets = null, bool practice = false)
+        {
+            var room = Restore(bank, json);
+            room.presetNames = presets ?? Array.Empty<string>();
+            if (!practice && room.rosterVersion == 0 && room.phase == "roster" && room.students.All(s => s.cards.Count == 0) && room.AddPresets()) room.revision++;
+            return room;
+        }
+
+        bool AddPresets()
+        {
+            // Append to existing seats: ballots and connected computers refer to their numeric IDs.
+            int previous = selected, count = students.Count;
+            foreach (string name in presetNames) Add(name);
+            selected = previous >= 0 ? previous : students.Count > 0 ? 0 : -1;
+            return count != students.Count;
+        }
+
+        static HostClassroom Restore(QuestionBank bank, string json)
+        {
+            var fresh = new HostClassroom();
+            if (string.IsNullOrWhiteSpace(json)) return fresh;
+            try
+            {
+                var data = JObject.Parse(json);
+                if ((int?)data["version"] == 2)
+                {
+                    var saved = data.ToObject<HostClassroom>();
+                    if (saved != null && saved.Valid())
+                    {
+                        saved.RestoreQuestions(bank);
+                        // Old checkpoints recorded answers and votes but had no attendance field.
+                        foreach (var student in saved.students)
+                        {
+                            if (student.cards.Any(c => c.answer >= 0)) student.attended = true;
+                            foreach (var card in student.cards)
+                                foreach (int id in card.before.Keys.Concat(card.after.Keys)) saved.students[id].attended = true;
+                        }
+                        return saved;
+                    }
+                }
+                // The previous demo did not record individual classmates' guesses.
+                // Bring forward real roster names only; keep the old checkpoint in its own storage key.
+                if (data["students"] is JArray roster)
+                    foreach (var pupil in roster.OfType<JObject>())
+                    {
+                        string name = (string)pupil["name"];
+                        if (name == "第 1 位同學" && roster.Count > 1 && !(pupil["history"]?.HasValues ?? false)) continue;
+                        fresh.Add(name);
+                    }
+                if (fresh.students.Count > 0) fresh.selected = 0;
+            }
+            catch (JsonException) { }
+            catch (FormatException) { }
+            return fresh;
+        }
+
+        void RestoreQuestions(QuestionBank bank)
+        {
+            int firstChanged = -1;
+            bool advanced = false;
+            for (int id = 0; id < students.Count; id++)
+            {
+                var student = students[id];
+                // Older phones returned to the roster without advancing a revealed card.
+                if ((phase != "play" || id != selected) && student.completed < student.cards.Count && student.cards[student.completed].shown)
+                {
+                    student.completed++;
+                    advanced = true;
+                }
+                var indices = student.cards.Select(c => bank.IndexOf(c.question)).ToArray();
+                if (!indices.Contains(-1)) continue;
+                if (firstChanged < 0) firstChanged = id;
+                // Keep answers and votes only when both the prompt and the ordered choices still match.
+                var kept = student.cards.Where((c, i) => indices[i] >= 0).ToList();
+                student.completed = indices.Take(student.completed).Count(i => i >= 0);
+                var replacements = bank.Deal(-1).Except(indices).Take(BatchSize - kept.Count);
+                kept.AddRange(replacements.Select(i => new LessonCard { question = bank.Items[i] }));
+                student.cards = kept;
+            }
+            if (firstChanged < 0)
+            {
+                if (advanced) revision++;
+                return;
+            }
+            if (phase != "play" && phase != "roster")
+            {
+                review.Clear(); reviewIndex = 0;
+                selected = firstChanged; phase = "play";
+            }
+            turn++; revision++;
+        }
+
+        bool Valid()
+        {
+            if (!Guid.TryParseExact(book, "N", out _) || students == null || review == null || bindings == null || removedPresets == null ||
+                resetVersion < 0 || resetVersion > rosterVersion ||
+                revision < 0 || turn < 0 || selected < -1 || selected >= students.Count || (selected < 0 && students.Count > 0)) return false;
+            for (int i = 0; i < students.Count; i++)
+            {
+                var s = students[i];
+                if (s == null || string.IsNullOrWhiteSpace(s.name) || s.cards == null || (s.cards.Count != 0 && s.cards.Count != BatchSize)
+                    || s.completed < 0 || s.completed > s.cards.Count) return false;
+                foreach (var card in s.cards)
+                    if (card?.question?.Valid() != true || (card.answer != -1 && !card.question.HasChoice(card.answer))
+                        || (card.shown && card.answer < 0) || !ValidVotes(card.before, card.question)
+                        || card.before.ContainsKey(i) || !ValidVotes(card.after, card.question)) return false;
+                if (s.cards.Take(s.completed).Any(c => !c.shown) || s.cards.Select(c => c.question.text).Distinct().Count() != s.cards.Count) return false;
+            }
+            if (bindings.Values.Any(id => id < 0 || id >= students.Count) || reviewIndex < 0 || reviewIndex > review.Count) return false;
+            if (phase == "roster" || phase == "play")
+                return review.Count == 0 && (phase == "roster" || (selected >= 0 && students[selected].completed < students[selected].cards.Count));
+            if (review.Count == 0 || review.Count != AnsweredCount || review.Any(p => p == null || p.student < 0 || p.student >= students.Count
+                || p.entry < 0 || p.entry >= students[p.student].cards.Count || students[p.student].cards[p.entry].answer < 0)
+                || review.Select(p => (p.student, p.entry)).Distinct().Count() != review.Count) return false;
+            if (phase == "review") return reviewIndex < review.Count;
+            return reviewIndex == review.Count && (phase == "sealed" || phase == "before" || phase == "after" || phase == "end");
+        }
+
+        bool ValidVotes(Dictionary<int,int> votes, Question question) =>
+            votes != null && votes.All(p => p.Key >= 0 && p.Key < students.Count && question.HasChoice(p.Value));
+        int AnsweredCount => students.Sum(s => s.cards.Count(c => c.answer >= 0));
+        int Attendance => students.Count(s => s.attended);
+        int ExpectedVotes => Attendance - (phase == "play" && students[selected].attended ? 1 : 0);
+        bool Asking => phase == "play" || phase == "review";
+        int Target => phase == "play" ? selected : review[reviewIndex].student;
+        LessonCard Current => phase == "play" ? students[selected].cards[students[selected].completed]
+            : students[Target].cards[review[reviewIndex].entry];
+        Dictionary<int,int> Ballots => phase == "play" ? Current.before : Current.after;
+
+        bool Add(string raw)
+        {
+            string name = RoomBook.Name(raw);
+            if (name.Length == 0) return false;
+            int id = students.FindIndex(s => string.Equals(name, s.name, StringComparison.OrdinalIgnoreCase));
+            if (id < 0) { id = students.Count; students.Add(new ClassStudent { name = name }); }
+            removedPresets.RemoveAll(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+            selected = id;
+            return true;
+        }
+
+        static Dictionary<int, int> RemoveVoter(Dictionary<int, int> votes, int id) =>
+            votes.Where(p => p.Key != id).ToDictionary(p => p.Key > id ? p.Key - 1 : p.Key, p => p.Value);
+
+        bool RemoveStudent(int id, string name)
+        {
+            // Practice and older lessons can offer preset names that have not taken a seat.
+            if (id == -1)
+            {
+                if (!presetNames.Contains(name) || removedPresets.Contains(name, StringComparer.OrdinalIgnoreCase)
+                    || students.Any(s => string.Equals(s.name, name, StringComparison.OrdinalIgnoreCase))) return false;
+                removedPresets.Add(name);
+                return true;
+            }
+            if (id < 0 || id >= students.Count || students[id].name != name) return false;
+            if (presetNames.Contains(name, StringComparer.OrdinalIgnoreCase)) removedPresets.Add(name);
+            students.RemoveAt(id);
+            foreach (var card in students.SelectMany(s => s.cards))
+            {
+                card.before = RemoveVoter(card.before, id);
+                card.after = RemoveVoter(card.after, id);
+            }
+            bindings = bindings.Where(p => p.Value != id).ToDictionary(p => p.Key, p => p.Value > id ? p.Value - 1 : p.Value);
+            // Count surviving pairs before the cursor before changing their seat numbers.
+            reviewIndex -= review.Take(reviewIndex).Count(p => p.student == id);
+            review.RemoveAll(p => p.student == id);
+            foreach (var pair in review) if (pair.student > id) pair.student--;
+            if (students.Count == 0 || (phase == "play" && selected == id)
+                || (phase != "play" && phase != "roster" && review.Count == 0)) phase = "roster";
+            else if (phase == "review" && reviewIndex == review.Count) phase = "sealed";
+            if (selected > id) selected--;
+            else if (selected == id) selected = Math.Min(id, students.Count - 1);
+            return true;
+        }
+
+        void ResetAnswers()
+        {
+            foreach (var student in students) { student.cards.Clear(); student.completed = 0; student.attended = false; }
+            review.Clear();
+            reviewIndex = 0;
+            phase = "roster";
+        }
+
+        bool Start(QuestionBank bank)
+        {
+            if (students.Count == 0) return false;
+            var student = students[selected];
+            if (student.completed == BatchSize) return false;
+            if (student.cards.Count == 0)
+                student.cards = bank.Deal(-1).Take(BatchSize).Select(i => new LessonCard { question = bank.Items[i] }).ToList();
+            phase = "play"; turn++;
+            return true;
+        }
+
+        bool BeginExam(QuestionBank bank)
+        {
+            if (AnsweredCount == 0) return false;
+            var decks = students.Select((s, id) => new Queue<RecallQuestion>(bank.Shuffle(
+                Enumerable.Range(0, s.cards.Count).Where(i => s.cards[i].answer >= 0)
+                    .Select(i => new RecallQuestion { student = id, entry = i })))).Where(q => q.Count > 0).ToList();
+            // Take one random card per remaining student before giving anyone another turn.
+            var pairs = new List<RecallQuestion>();
+            while (decks.Count > 0)
+            {
+                var wave = bank.Shuffle(decks);
+                if (wave.Count > 1 && pairs.Count > 0 && wave[0].Peek().student == pairs[pairs.Count - 1].student)
+                    (wave[0], wave[1]) = (wave[1], wave[0]);
+                foreach (var deck in wave) pairs.Add(deck.Dequeue());
+                decks.RemoveAll(deck => deck.Count == 0);
+            }
+            int voters = Attendance;
+            bool AlreadyAnswered(RecallQuestion p) => students[p.student].cards[p.entry].after.Count == voters;
+            review = pairs.OrderByDescending(AlreadyAnswered).ToList();
+            reviewIndex = review.TakeWhile(AlreadyAnswered).Count();
+            phase = reviewIndex == review.Count ? "sealed" : "review"; turn++;
+            return true;
+        }
+
+        public bool Vote(int voter, int questionTurn, int choice)
+        {
+            if (!Asking || questionTurn != turn || voter < 0 || voter >= students.Count || !Current.question.HasChoice(choice)
+                || (phase == "play" && (voter == Target || Current.shown)) || (phase == "review" && !students[voter].attended)
+                || Ballots.ContainsKey(voter)) return false;
+            students[voter].attended = true;
+            Ballots.Add(voter, choice);
+            revision++;
+            return true;
+        }
+
+        public bool Act(QuestionBank bank, Intent input)
+        {
+            if (input == null) return false;
+            if (input.op == "ballot") return Vote(input.student, input.turn, input.value);
+            if (input.round != revision) return false;
+            if (input.op == "remove-student" || input.op == "reset-answers")
+            {
+                if (input.op == "remove-student")
+                {
+                    if (!RemoveStudent(input.value, input.nick)) return false;
+                    if (input.value >= 0) turn++;
+                }
+                else
+                {
+                    if (input.nick != "清除全部作答") return false;
+                    ResetAnswers();
+                    resetVersion = rosterVersion + 1;
+                    turn++;
+                }
+                rosterVersion++; revision++;
+                return true;
+            }
+            switch (phase)
+            {
+                case "roster":
+                    if (input.op == "add") { if (!Add(input.nick)) return false; }
+                    else if (input.op == "select" && input.value >= 0 && input.value < students.Count) selected = input.value;
+                    else if (input.op == "start") { if (!Start(bank)) return false; }
+                    else if (input.op == "review") { if (!BeginExam(bank)) return false; }
+                    else return false;
+                    break;
+                case "play":
+                    var card = Current;
+                    if (input.op == "choose" && !card.shown && card.question.HasChoice(input.value))
+                    { card.answer = input.value; students[selected].attended = true; }
+                    else if (input.op == "reveal" && !card.shown && card.answer >= 0 && card.before.Count == ExpectedVotes) card.shown = true;
+                    else if (input.op == "roster" || (input.op == "next" && card.shown))
+                    {
+                        if (card.shown) students[selected].completed++;
+                        if (input.op == "roster" || students[selected].completed == BatchSize)
+                        {
+                            phase = "roster";
+                            if (card.shown)
+                            {
+                                int next = students.FindIndex(selected + 1, s => s.completed < BatchSize);
+                                if (next < 0) next = students.FindIndex(s => s.completed < BatchSize);
+                                if (next >= 0) selected = next;
+                            }
+                        }
+                        turn++;
+                    }
+                    else return false;
+                    break;
+                case "review":
+                    if (input.op == "solo-next" && Attendance == 1)
+                    {
+                        if (!Vote(students.FindIndex(s => s.attended), input.turn, input.value)) return false;
+                    }
+                    else if (input.op != "next") return false;
+                    if (Current.after.Count != Attendance) return false;
+                    if (++reviewIndex == review.Count) phase = "sealed";
+                    turn++;
+                    break;
+                case "sealed": if (input.op != "publish") return false; phase = "before"; break;
+                case "before": if (input.op != "after") return false; phase = "after"; break;
+                case "after": if (input.op != "finish") return false; phase = "end"; break;
+                default: return false;
+            }
+            revision++;
+            return true;
+        }
+
+        static int Rate(int right, int total) => total == 0 ? -1 : (100 * right + total / 2) / total;
+
+        Understanding[] Scores(bool includeAfter)
+        {
+            return students.Select((s, id) => {
+                var row = new Understanding { name = s.name };
+                foreach (var c in s.cards.Where(c => c.answer >= 0))
+                {
+                    foreach (var vote in c.before.Where(v => v.Key != id))
+                    {
+                        row.beforeTotal++;
+                        if (vote.Value == c.answer) row.beforeRight++;
+                    }
+                    if (includeAfter)
+                        foreach (var vote in c.after.Where(v => v.Key != id))
+                        {
+                            row.afterTotal++;
+                            if (vote.Value == c.answer) row.afterRight++;
+                        }
+                }
+                row.beforePercent = Rate(row.beforeRight, row.beforeTotal);
+                if (includeAfter) row.afterPercent = Rate(row.afterRight, row.afterTotal);
+                return row;
+            }).Where((row, id) => students[id].cards.Any(c => c.answer >= 0)).ToArray();
+        }
+
+        public ClassroomView View(int viewer = -1, bool host = true)
+        {
+            var v = new ClassroomView { phase = phase, revision = revision, turn = turn, selected = selected,
+                self = viewer, people = students.Count };
+            if (host || viewer < 0) v.names = students.Select(s => s.name).ToArray();
+            if (host) v.removedPresets = removedPresets.ToArray();
+            if (!host && viewer < 0) { v.phase = "pick"; return v; }
+            if (phase == "before" || phase == "after") { v.scores = Scores(phase == "after"); return v; }
+            if (phase == "sealed" || phase == "end") return v;
+            if (phase == "roster")
+            {
+                v.name = selected >= 0 ? students[selected].name : "第 1 位同學";
+                v.completed = selected >= 0 ? students[selected].completed : 0;
+                v.total = AnsweredCount; v.subjects = students.Count(s => s.cards.Any(c => c.answer >= 0));
+                v.canStart = host && selected >= 0 && v.completed < BatchSize; v.canReview = host && v.total > 0;
+                return v;
+            }
+            var c = Current;
+            bool first = phase == "play";
+            v.target = Target; v.name = students[v.target].name; v.question = c.question.ForSpeaker(v.name);
+            v.number = first ? students[selected].completed + 1 : reviewIndex + 1;
+            v.total = first ? BatchSize : review.Count;
+            v.expected = ExpectedVotes; v.received = Ballots.Count;
+            v.choice = host && first ? c.answer : Ballots.TryGetValue(viewer, out int mine) ? mine : -1;
+            bool open = !first || !c.shown;
+            v.canVote = !host && open && (first ? viewer != Target : students[viewer].attended) && !Ballots.ContainsKey(viewer);
+            v.canAdvance = host && (first && c.shown || (v.received == v.expected && (!first || c.answer >= 0)));
+            if (host && open) v.waiting = Enumerable.Range(0, students.Count).Where(id => (first ? id != Target : students[id].attended) && !Ballots.ContainsKey(id)).ToArray();
+            if (first && c.shown)
+            {
+                v.correct = c.answer;
+                v.counts = new int[c.question.choices.Length];
+                foreach (int value in c.before.Values) v.counts[value]++;
+                v.percents = RoomBook.Percentages(v.counts);
+            }
+            return v;
+        }
+    }
+}

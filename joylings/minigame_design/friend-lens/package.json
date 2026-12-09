@@ -1,0 +1,17 @@
+{
+  "name": "friend-lens",
+  "version": "0.8.3",
+  "private": true,
+  "scripts": {
+    "setup:unity": "node scripts/setup.cjs",
+    "build:unity": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "start": "node scripts/serve.cjs",
+    "test:startup": "node tests/startup.cjs",
+    "test:online": "node tests/online.cjs",
+    "test:handset": "node tests/handset.cjs",
+    "test:management": "node tests/management.cjs",
+    "test:partial-review": "node tests/partial-review.cjs",
+    "test:idle": "node tests/idle-classroom.cjs",
+    "test:classroom": "node tests/classroom.cjs"
+  }
+}

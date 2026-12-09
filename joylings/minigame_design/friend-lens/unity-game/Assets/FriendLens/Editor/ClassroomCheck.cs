@@ -1,0 +1,205 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json;
+
+namespace FriendLens.Editor
+{
+    public static class ClassroomCheck
+    {
+        static void Check(bool ok, string label) { if (!ok) throw new Exception(label); }
+
+        public static void Run(QuestionBank bank)
+        {
+            var preset = new[] { "甲", "Darren", "垚妘" };
+            var initial = HostClassroom.Open(bank, "", preset);
+            Check(initial.View().names.SequenceEqual(preset) && initial.selected == 0, "預設名單照原順序建立");
+            initial.selected = 1;
+            initial.bindings["seat"] = 1;
+            var reopened = HostClassroom.Open(bank, JsonConvert.SerializeObject(initial), new[] { "darren", "乙" });
+            Check(reopened.students.Count == 4 && reopened.selected == 1 && reopened.bindings["seat"] == 1
+                && reopened.students[1].name == "Darren", "重開及新增預設不重複、不改座位");
+            reopened.Act(bank, new Intent { op = "start", round = reopened.revision });
+            var active = HostClassroom.Open(bank, JsonConvert.SerializeObject(reopened), new[] { "丙" });
+            Check(active.students.Count == 4 && active.View().expected == 0 && active.View().name == "Darren", "名單不等於出席人數");
+            CheckRosterChanges(bank);
+            CheckPartialReview(bank);
+            var room = HostClassroom.Open(bank, "");
+            bool Act(string op, int value = 0, string name = null) => room.Act(bank,
+                new Intent { op = op, value = value, nick = name, round = room.revision, turn = room.turn });
+            void Go(string op, int value = 0, string name = null) => Check(Act(op, value, name), op);
+            for (int i = 0; i < 5; i++) Go("add", name:"同學" + i);
+            Check(!Act("review"), "未有人回答前不能驗收");
+            foreach (var student in room.students) student.attended = true;
+            for (int id = 0; id < 5; id++)
+            {
+                Go("select", id); Go("start");
+                var seen = new HashSet<string>();
+                for (int q = 0; q < 5; q++)
+                {
+                    var v = room.View();
+                    Check(v.target == id && v.number == q + 1 && v.total == 5 && seen.Add(v.question.text), "每人五道不同的題目");
+                    int options = v.question.choices.Length;
+                    int answer = options - 1;
+                    Check(v.question.text.StartsWith(v.name + " ") && room.View((id + 1) % 5, false).question.text == v.question.text
+                        && !Act("choose", options), "手機與台下顯示同一人的問題、只接受題內選項");
+                    Go("choose", answer);
+                    Check(room.View(-1,false).choice == -1 && room.View((id + 1) % 5,false).correct == -1 && !Act("reveal"), "第一輪先收台下猜答");
+                    Check(!room.Vote(id, room.turn, answer) && !room.Vote((id + 1) % 5, room.turn - 1, 0), "排除本人與過期答題");
+                    for (int peer = 0; peer < 5; peer++) if (peer != id)
+                    {
+                        int pick = id == 0 ? (answer + 1) % options : answer;
+                        Check(room.Vote(peer, room.turn, pick) && !room.Vote(peer, room.turn, 0), "每人一票");
+                    }
+                    Go("reveal");
+                    Check(room.View().correct == answer && room.View().percents.Length == options && room.View().percents.Sum() == 100, "一起揭曉");
+                    if (id == 0 && q == 0)
+                    {
+                        var previous = Newtonsoft.Json.Linq.JObject.FromObject(room);
+                        previous["phase"] = "roster";
+                        var paused = HostClassroom.Open(bank, previous.ToString());
+                        Check(paused.students[id].completed == 1 && paused.students[id].cards[0].answer == answer, "舊版換人後保留已揭曉的進度");
+                        Go("roster");
+                        Check(room.phase == "roster" && room.selected == 1 && room.students[id].completed == 1, "揭曉後換人會記下這題");
+                        Go("select", id); Go("start");
+                        Check(room.View().number == 2 && room.View().correct == -1, "再次上台接著下一題");
+                    }
+                    else Go("next");
+                }
+                Check(room.phase == "roster", "五題後交接");
+            }
+            Go("review");
+            Check(room.review.Count == 25 && room.review.Select(p => (p.student,p.entry)).Distinct().Count() == 25, "均分所有姓名與題目配對");
+            for (int i = 0; i < 25; i++)
+            {
+                var v = room.View();
+                int answer = room.students[v.target].cards[room.review[i].entry].answer;
+                Check(!Act("next") && !Act("solo-next") && !Act("publish") && v.correct == -1 && v.scores == null && v.expected == 5, "考完才收卷");
+                for (int peer = 0; peer < 5; peer++)
+                    Check(room.Vote(peer, room.turn, (v.target == 0) != (peer == v.target) ? answer : (answer + 1) % v.question.choices.Length), "全班都可以答");
+                if (i == 7)
+                {
+                    room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
+                    var copy = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
+                    int target = copy.View().target;
+                    var kept = copy.review.Skip(copy.reviewIndex).Where(p => p.student != target).First();
+                    string nextName = copy.students[kept.student].name;
+                    int expectedIndex = copy.review.Take(i).Count(p => p.student != target);
+                    Check(copy.Act(bank, new Intent { op = "remove-student", round = copy.revision, value = target, nick = copy.students[target].name })
+                        && copy.review.Count == 20 && copy.reviewIndex == expectedIndex && copy.View().name == nextName
+                        && copy.View().expected == 4 && HostClassroom.Open(bank, JsonConvert.SerializeObject(copy)).phase == "review",
+                        "驗收中移除學生會跳過其題目並保留已考進度");
+                }
+                Check(room.View(2,false).correct == -1 && room.View().percents == null && room.View().scores == null, "考試中不公開答案");
+                Go("next");
+            }
+            Check(room.phase == "sealed" && room.View(3,false).scores == null, "等房主顯示結果");
+            Go("publish");
+            var before = room.View(1,false).scores;
+            Check(before[0].beforePercent == 0 && before[1].beforePercent == 100 && before.All(s => s.beforeTotal == 20 && s.afterPercent == -1), "課前百分比");
+            Go("after");
+            var after = room.View(1,false).scores;
+            Check(after[0].afterPercent == 100 && after[1].afterPercent == 0 && after.All(s => s.afterTotal == 20), "課後排除本人");
+            Go("finish"); Check(room.phase == "end", "全班結語");
+            Check(!Act("restart") && !Act("reset-answers") && !Act("reset-answers", name:"清除"), "課程結束也需要完整確認文字");
+            Go("reset-answers", name:"清除全部作答");
+            Check(room.phase == "roster" && room.students.Count == 5 && room.review.Count == 0
+                && room.students.All(s => s.completed == 0 && s.cards.Count == 0), "兩輪答案與成績一併清除");
+
+            room = HostClassroom.Open(bank, "{\"version\":1,\"students\":[{\"name\":\"第 1 位同學\",\"history\":[]},{\"name\":\"小安\"}]}");
+            Check(room.students.Count == 1 && room.students[0].name == "小安" && !room.View().canReview, "舊名單不捏造課前資料");
+            Go("start");
+            for (int i = 0; i < 5; i++) { Go("choose", 0); Go("reveal"); Go("next"); }
+            Go("review");
+            Check(!Act("next") && !Act("solo-next", -1), "單人也要先選答案");
+            for (int i = 0; i < 5; i++) Go("solo-next", room.View().question.choices.Length - 1);
+            Check(room.students[0].cards.All(c => c.after.Count == 1), "單人考試每題一票");
+            Go("publish"); Go("after");
+            Check(room.View().scores[0].beforePercent == -1 && room.View().scores[0].afterPercent == -1, "尚無猜答不顯示為零分");
+
+            var archived = new QuestionBank(System.IO.File.ReadAllText("Assets/FriendLens/Editor/questions-v1-round.txt"));
+            var cards = room.students[0].cards;
+            cards[0].question = archived.Items[0]; cards[0].answer = 0; cards[0].after[0] = 0;
+            var edited = cards[1].question;
+            cards[1].question = new Question { text = edited.text, choices = edited.choices.Reverse().ToArray() };
+            var current = cards.Skip(2).ToArray();
+            string book = room.book;
+            int oldTurn = room.turn;
+            room.connection = new Session { book = book, code = "123456", host = true, lesson = true };
+            room.bindings["seat"] = 0;
+            room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
+            cards = room.students[0].cards;
+            Check(room.book == book && room.connection.code == "123456" && room.bindings["seat"] == 0
+                && room.phase == "play" && room.View().number == 4 && room.turn == oldTurn + 1, "舊考卷回到需要補答的同學，保留座位");
+            Check(cards.All(c => bank.IndexOf(c.question) >= 0) && cards.Select(c => c.question.text).Distinct().Count() == 5
+                && cards.Take(3).Select(c => c.question.text).SequenceEqual(current.Select(c => c.question.text))
+                && cards.Take(3).All(c => c.after.Count == 1) && cards.Skip(3).All(c => c.answer == -1 && !c.shown && c.after.Count == 0),
+                "舊題及改過選項的題目移除，保留現行題答案及投票");
+            for (int i = 0; i < 2; i++) { Go("choose", 0); Go("reveal"); Go("next"); }
+            Go("review");
+            Check(room.reviewIndex == 3 && room.View().number == 4, "已答過的有效姓名與題目不重考");
+            Go("solo-next", 0); Go("solo-next", 0);
+            Check(room.phase == "sealed", "補答完即可顯示成果");
+        }
+
+        static void CheckPartialReview(QuestionBank bank)
+        {
+            var room = HostClassroom.Open(bank, "", new[] { "甲", "乙", "丙", "丁", "缺席" });
+            bool Act(string op, int value = 0) => room.Act(bank, new Intent { op = op, value = value, round = room.revision, turn = room.turn });
+            Check(Act("select", 4) && Act("start") && Act("roster") && !room.View().canReview, "只翻開題目也不列入出席和驗收");
+            for (int id = 0; id < 4; id++)
+            {
+                Check(Act("select", id) && Act("start"), "上台");
+                for (int q = 0; q < (id == 3 ? 4 : 5); q++)
+                {
+                    Check(Act("choose", 1), "保存台上答案");
+                    if (id == 3 && q == 3) { Check(Act("roster"), "已有答案也可先換人"); break; }
+                    for (int voter = 0; voter < 4; voter++)
+                        if (voter != id) Check(room.Vote(voter, room.turn, 0), "出席同學猜答");
+                    Check(Act("reveal") && Act("next"), "不等待缺席者");
+                }
+            }
+            Check(room.View().total == 19 && room.View().subjects == 4 && room.View().canReview && Act("review"), "四位上台者共十九題");
+            var counts = new int[4];
+            var seen = new HashSet<(int,int)>();
+            for (int i = 0; i < 19; i++)
+            {
+                var v = room.View();
+                var pair = room.review[room.reviewIndex];
+                Check(v.expected == 4 && v.total == 19 && pair.student < 4 && seen.Add((pair.student,pair.entry)), "只驗收有效、不重複的配對");
+                counts[pair.student]++;
+                Check(counts.Max() - counts.Min() <= 1, "驗收依人平均輪抽");
+                for (int voter = 0; voter < 4; voter++) Check(room.Vote(voter, room.turn, 1), "出席學生完成驗收");
+                if (i == 7) room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
+                Check(Act("next"), "驗收進度可接回");
+            }
+            Check(counts.SequenceEqual(new[] {5,5,5,4}) && room.phase == "sealed" && Act("publish") && room.View().scores.Length == 4, "十九題收卷排除缺席者");
+        }
+
+        static void CheckRosterChanges(QuestionBank bank)
+        {
+            string[] names = { "甲", "乙", "Darren" };
+            var practice = HostClassroom.Open(bank, "", names, true);
+            Check(practice.Act(bank, new Intent { op = "remove-student", value = -1, nick = "乙" }) && practice.students.Count == 0
+                && practice.turn == 0 && practice.removedPresets.SequenceEqual(new[] { "乙" }), "試玩可移除尚未上台的預設姓名");
+            var room = HostClassroom.Open(bank, "", names);
+            bool Act(string op, int value = 0, string nick = null) => room.Act(bank,
+                new Intent { op = op, value = value, nick = nick, round = room.revision, turn = room.turn });
+            room.connection = new Session { host = true, lesson = true, book = room.book, code = "123456" };
+            room.bindings["middle"] = 1; room.bindings["last"] = 2;
+            Check(Act("start") && Act("choose", 0) && room.Vote(1, room.turn, 1) && room.Vote(2, room.turn, 2), "建立移除前的真實票數");
+            int oldTurn = room.turn;
+            Check(!Act("remove-student", 1, "甲") && !Act("reset-answers", nick:"清除全部作答 "), "錯人或錯字不變更紀錄");
+            Check(Act("remove-student", 1, "乙") && room.View().expected == 1 && room.View().received == 1
+                && !room.bindings.ContainsKey("middle") && room.bindings["last"] == 1
+                && !room.Vote(1, oldTurn, 1) && Act("reveal") && room.View().counts[2] == 1, "移除投票者後保留正確的人與票");
+            Check(Act("remove-student", 0, "甲") && room.phase == "roster" && room.View().name == "Darren", "移除台上學生後交接");
+            Check(Act("reset-answers", nick:"清除全部作答") && room.connection.code == "123456" && room.bindings["last"] == 0, "重置保留原房與剩餘座位");
+            room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room), names);
+            Check(room.View().names.SequenceEqual(new[] { "Darren" }) && room.removedPresets.SequenceEqual(new[] { "乙", "甲" }), "重新載入不補回已移除姓名");
+            Check(Act("remove-student", 0, "Darren") && !Act("start") && !room.View().canStart && !room.View().canReview, "名單可清空");
+            room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room), names);
+            Check(!room.View().names.Any() && Act("add", nick:"甲") && !room.removedPresets.Contains("甲") && Act("start"), "重新新增後從第一題開始");
+        }
+    }
+}
