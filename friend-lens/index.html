@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f9f8">
+  <meta name="application-name" content="Friend Lens">
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.e7f9cf940fb2.css">
+  <title>朋友放大鏡</title>
+</head>
+<body data-phase="handset">
+<header class="mast">
+  <h1>朋友放大鏡</h1>
+  <nav><button id="lesson-room" class="code-tag" hidden>開房中…</button><button id="room-tag" class="code-tag" hidden title="複製房號與邀請連結"></button><button id="help" class="quiet" hidden>玩法</button></nav>
+</header>
+<main class="board">
+  <div class="sheet">
+    <form id="choose-role" class="role-buttons" method="get" aria-label="選擇身分">
+      <button class="primary" id="role-host" name="mode" value="host">我要上台</button>
+      <button id="role-audience" name="mode" value="audience">我在台下</button>
+    </form>
+    <div id="loading" role="status" hidden><span id="load-message">正在準備遊戲…</span> <span id="load-percent"></span><progress id="load-progress" max="1"></progress><a id="load-retry" href="">重新載入</a><noscript>請開啟瀏覽器的 JavaScript。</noscript></div>
+    <section id="class-roster" hidden aria-labelledby="class-title">
+      <h2 id="class-title" tabindex="-1">誰上台？</h2>
+      <select id="class-student" aria-labelledby="class-title">
+        <option value="0">昕倫</option><option value="1">妤萱</option><option value="2">禹安</option>
+        <option value="3">承融</option><option value="4">騏甫</option><option value="5">Darren</option>
+        <option value="6">錢利</option><option value="7">垚妘</option><option value="8">彥智</option>
+      </select>
+      <form id="class-add-form" class="name-line">
+        <input id="class-name" aria-label="新增名字" placeholder="輸入名字" maxlength="24" autocomplete="off">
+        <button id="class-add" type="submit">新增</button>
+      </form>
+      <p id="class-count" class="class-count" hidden></p>
+      <button id="class-start" class="primary wide" type="button">開始 5 題</button>
+      <button id="class-review" class="wide review-link" type="button"><span>第二輪驗收</span><span id="class-quota"></span></button>
+    </section>
+    <section id="lesson-guest" hidden>
+      <h2 id="guest-heading" tabindex="-1">選房間</h2>
+      <div id="guest-directory" hidden>
+        <div id="guest-rooms" class="settings-menu" aria-label="可加入的房間"></div>
+        <p id="directory-status" role="status">正在找房間…</p>
+        <button id="directory-refresh" class="under" type="button" hidden>重新整理</button>
+        <details id="guest-manual"><summary>輸入房號</summary>
+          <form id="guest-join-form" class="name-line"><input id="guest-code" aria-label="六位房號" placeholder="六位房號" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required><button class="primary">加入</button></form>
+        </details>
+      </div>
+      <form id="guest-bind-form" class="name-line" hidden><select id="guest-name" aria-label="我的名字"></select><button id="guest-bind" class="primary">入座</button></form>
+      <p id="guest-message" role="status" hidden></p>
+    </section>
+    <section id="entry" hidden aria-labelledby="entry-title">
+      <h2 id="entry-title">一起玩</h2>
+      <div class="modes" role="group" aria-label="進房方式"><button id="mode-create" aria-pressed="true">開房間</button><button id="mode-join" aria-pressed="false">加入房間</button></div>
+      <form id="entry-form">
+        <label for="nick">你的暱稱</label><input id="nick" maxlength="12" placeholder="大家怎麼叫你？" autocomplete="off" required>
+        <div id="code-field" hidden><label for="code">六位房號</label><input id="code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="輸入朋友的房號" autocomplete="off"></div>
+        <button class="primary wide" id="enter" disabled><span id="enter-text">開房間</span></button>
+      </form>
+      <button id="resume" class="under" hidden></button>
+    </section>
+    <section id="lobby" hidden aria-labelledby="lobby-title">
+      <h2 id="lobby-title">朋友到齊了嗎？</h2>
+      <div class="invite"><div><span>房號</span><strong id="display-code"></strong></div><button id="invite">複製邀請</button></div>
+      <div class="row-title"><h3>房間裡的朋友</h3><span id="room-size"></span></div>
+      <ul id="members" class="members"></ul>
+    </section>
+    <section id="round" hidden aria-labelledby="question">
+      <div class="round-meta"><span id="round-no" aria-live="polite"></span><span id="topic" hidden></span></div>
+      <h2 id="question" tabindex="-1"></h2><p id="role" class="role" hidden></p>
+      <div id="answers" class="answers" role="group" aria-label="答案選項"></div>
+      <p id="class-feedback" role="status" hidden></p>
+      <div id="class-votes" class="vote-line" hidden><span id="class-tally" aria-live="polite"></span><button id="class-local" class="under" hidden>同機作答</button></div>
+      <div id="results" hidden>
+        <p class="reveal-answer" id="reveal-answer" tabindex="-1">
+          <span class="reveal-choice"><span id="answer-owner"></span> <strong id="answer-value"></strong></span>
+          <span class="reveal-rate">答對率 <strong id="answer-rate"></strong></span>
+        </p>
+        <figure class="distribution" aria-labelledby="distribution-title">
+          <figcaption><h3 id="distribution-title">台下猜答</h3><span id="total"></span></figcaption>
+          <div class="distribution-body">
+            <div id="vote-pie" aria-hidden="true"></div>
+            <ul id="vote-legend" aria-label="各選項的票數和比例"></ul>
+          </div>
+        </figure>
+      </div>
+      <div class="round-actions">
+        <button id="handset-next" class="primary" hidden><span id="class-next-label">下一題</span></button>
+        <button id="class-back" hidden>換人</button>
+      </div>
+      <div id="vote-buttons" class="actions" hidden><button id="lock" class="primary">送出選擇</button><button id="pass" class="under" hidden>換一題</button></div>
+      <div id="turnout" class="turnout" hidden><span id="speaker-status"></span><strong id="audience-status"></strong></div>
+      <div id="moderate" class="actions" hidden><button id="early" hidden>提前揭曉</button><button id="replace" hidden>重新出題</button></div>
+    </section>
+    <section id="class-score" hidden aria-labelledby="class-score-title">
+      <h2 id="class-score-title" tabindex="-1"></h2>
+      <table id="class-score-table" hidden><thead><tr><th scope="col">同學</th><th scope="col">剛開始</th><th id="score-after-head" scope="col">課程之後</th></tr></thead><tbody id="class-score-people"></tbody></table>
+      <button id="class-score-back" class="primary wide" hidden></button>
+    </section>
+    <section id="next-area" hidden aria-label="安排下一題">
+      <label for="speaker">誰先上台</label><div class="next-line"><select id="speaker"></select><button id="start" class="primary">開始出題</button></div><button id="same-speaker" class="primary wide" hidden>下一題</button>
+    </section>
+    <p id="wait-hint" class="hint" hidden></p>
+    <p id="notice" role="status" aria-live="polite" hidden></p>
+    <div id="stay" hidden><button id="leave" class="under">離開房間</button></div>
+    <div id="settings-entry" hidden><button id="open-settings" class="under" type="button">課程設定</button></div>
+  </div>
+</main>
+<canvas id="unity-canvas" width="1" height="1" tabindex="-1" aria-hidden="true"></canvas>
+<dialog id="lesson-settings" aria-labelledby="settings-title">
+  <h2 id="settings-title" tabindex="-1">課程設定</h2>
+  <div id="settings-home" class="settings-menu">
+    <button id="manage-students" type="button">移除學生</button>
+    <button id="advanced-settings" type="button">進階設定</button>
+  </div>
+  <div id="settings-student" hidden>
+    <label for="remove-student">要移除哪位同學？</label>
+    <select id="remove-student"></select>
+  </div>
+  <div id="settings-removal" hidden><p id="removal-effects"></p></div>
+  <div id="settings-advanced" class="settings-menu" hidden><button id="open-reset" type="button">清除作答紀錄</button></div>
+  <div id="settings-reset" hidden>
+    <p>全班兩輪的答案、投票和成績都會清除，無法復原。學生名單會保留。</p>
+    <label for="reset-text">請輸入「<strong id="reset-phrase">清除全部作答</strong>」</label>
+    <input id="reset-text" autocomplete="off" spellcheck="false">
+  </div>
+  <div class="actions">
+    <button id="settings-cancel" type="button">關閉</button>
+    <button id="review-removal" type="button" hidden>下一步</button>
+    <button id="confirm-removal" type="button" class="danger" hidden>確認移除</button>
+    <button id="confirm-reset" type="button" class="danger" disabled hidden>確認清除</button>
+  </div>
+</dialog>
+<dialog id="class-ballot" aria-labelledby="ballot-title">
+  <h2 id="ballot-title"></h2><label for="ballot-student">誰在猜？</label><select id="ballot-student"></select>
+  <div id="ballot-answers" class="answers"></div>
+  <div class="actions"><button id="ballot-back">返回</button><button id="ballot-send" class="primary" disabled>送出</button></div>
+</dialog>
+<dialog id="guide" aria-labelledby="guide-title"><h2 id="guide-title">怎麼玩？</h2><ol><li><strong>輪流當主角</strong><p>至少兩人進房。房主選一位朋友上台。</p></li><li><strong>各自選一個</strong><p>主角選最像自己的答案，台下猜主角會選哪個。主角也可以換一題。</p></li><li><strong>一起揭曉</strong><p>大家送出後，一起看主角的答案和台下的票數。下一題換人上台。</p></li></ol><button id="guide-close" class="primary wide">知道了</button></dialog>
+<dialog id="confirm" aria-labelledby="confirm-title"><h2 id="confirm-title"></h2><p id="confirm-copy"></p><div class="actions"><button id="no">返回</button><button id="yes" class="primary"></button></div></dialog>
+<dialog id="share" aria-labelledby="share-title"><h2 id="share-title">邀請朋友</h2><p>把房號或網址傳給朋友。</p><input id="share-text" readonly aria-label="邀請網址與房號"><button id="share-close" class="primary">完成</button></dialog>
+<div id="toast" role="status" hidden></div>
+<script id="lens-boot" src="client.385f8ddfc127.js" data-loader="Build/cf83868dbd76f48953d73d16b1f0525d.loader.js" data-content-bytes="8320297" data-content="Build/ca405daf4fe78dabf2201887a5ce838e.data" data-framework="Build/caedac905e2786c2f0d2c7a821b2206c.framework.js" data-wasm-bytes="34127137" data-wasm="Build/a6ae0a6d113eb852713bf82f6fdb8d08.wasm" data-version="0.8.3"></script>
+</body></html>
