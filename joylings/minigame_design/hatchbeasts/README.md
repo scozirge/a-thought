@@ -18,7 +18,7 @@
 
 [第五次課程：女巫的藥水訂單](https://scozirge.github.io/classroom/#fifth-course) · [月見藥水舖單機 H5](https://scozirge.github.io/a-thought/witch-potions/)：十關、十位不同客人，使用 2～5 個無刻度量杯。第一關直接裝杯入鍋，第 5 關起進階，最後三關挑戰；支援大字圖像介面、撤回、提示與進度保存。兩人可共用一台電腦輪流操作。
 
-[第十二週課程・朋友放大鏡](https://scozirge.github.io/classroom/#twelfth-course) · [開始遊戲](https://scozirge.github.io/a-thought/friend-lens/) · [全部 18 題](https://scozirge.github.io/a-thought/friend-lens/questions.html)
+[第十二週課程・朋友放大鏡](https://scozirge.github.io/classroom/#twelfth-course) · [開始遊戲](https://scozirge.github.io/friend-lens/) · [全部 18 題](https://scozirge.github.io/friend-lens/questions.html)
 
 [第十一週課程：霧宅・密室逃脫](https://scozirge.github.io/classroom/#eleventh-course) · [完整遊戲](https://scozirge.github.io/mist-manor/)。課堂版靜態檔案在 `public/mist-manor/`，隨課程網站一起建置。
 

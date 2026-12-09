@@ -2,7 +2,7 @@
 
 上台同學輪流使用同一支房主手機，每人最多五題。第二輪從第一輪有答案的「姓名＋題目」平均輪流抽，每組只考一次。
 
-[開啟網頁遊戲](https://scozirge.github.io/a-thought/friend-lens/) · [第十二週課程](https://scozirge.github.io/classroom/#twelfth-course)
+[開啟網頁遊戲](https://scozirge.github.io/friend-lens/) · [第十二週課程](https://scozirge.github.io/classroom/#twelfth-course)
 
 ## 上課方式
 
@@ -18,7 +18,7 @@
 
 要讓整班從第一輪重新開始，在房主手機依序選「課程設定」→「進階設定」→「清除作答紀錄」，輸入「清除全部作答」並按「確認清除」。這會清除本次課程兩輪的答案、投票和成績，保留目前的學生名單、房號和座位。
 
-本課程有 18 道指定題目，每題有 3 到 6 個選項。上台手機、台下電腦及第二輪驗收都會將姓名帶入題目。清單以 A 上台為例，每次打包都從遊戲題庫產生。[完整題目與選項](https://scozirge.github.io/a-thought/friend-lens/questions.html) · [遊戲題庫](unity-game/Assets/Resources/questions.txt)
+本課程有 18 道指定題目，每題有 3 到 6 個選項。上台手機、台下電腦及第二輪驗收都會將姓名帶入題目。清單以 A 上台為例，每次打包都從遊戲題庫產生。[完整題目與選項](https://scozirge.github.io/friend-lens/questions.html) · [遊戲題庫](unity-game/Assets/Resources/questions.txt)
 
 ## 既有多人連線試作
 
@@ -43,6 +43,8 @@ npm start
 ```
 
 電腦可開啟[遊戲首頁](http://127.0.0.1:18136/)。手機連到同一個網路後，使用啟動視窗顯示的「同一個 Wi-Fi」網址。若要從外網載入，把整個 `Builds/UnityWeb` 放上支援 HTTPS 的靜態網站。
+
+正式版與第十二週課程目錄放在 `scozirge/scozirge.github.io` 的 `main` 分支。發布到 `friend-lens/` 時，複製本版 `index.html` 引用的腳本、樣式與四個 Unity 建置檔，以及 `.wasm.gz`、`.data.gz`、`questions.html` 和 `ThirdPartyLicenses/`。保留已發布的雜湊檔名，開著的分頁仍可載入原版本資源。
 
 建置也會產生 `Builds/FriendLens-Web.zip` 試玩包。完整解壓縮後，在安裝 Node.js 18 以上的 Windows 電腦雙擊 `START.cmd`，就會啟動服務並開啟房主手機模擬版。
 
