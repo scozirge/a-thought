@@ -74,12 +74,11 @@ async function device(name, mobile, android) {
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:120000});
   return d;
 }
-async function bind(client, code, name) {
+async function join(client, code) {
   await click(client,'role-audience');
   await client.page.locator('[data-code="'+code+'"]').click({timeout:120000});
-  await wait(client,()=>window.lensModel?.handset?.phase==='pick');
-  await client.page.locator('#guest-name').selectOption({label:name}); await click(client,'guest-bind');
   await wait(client,()=>window.lensModel?.handset?.phase==='roster' && window.lensModel.linkState==='online');
+  assert.equal(await client.page.locator('#guest-heading').innerText(),'等房主出題');
 }
 async function vote(client, value) {
   await client.page.locator('#answers button').nth(value).click({timeout:120000});
@@ -97,7 +96,7 @@ function wakeAndroid() { adb(['input','keyevent','KEYCODE_WAKEUP']); }
     await click(host,'role-host');
     await wait(host,()=>window.lensModel?.linkState==='online' && window.lensModel.handset?.phase==='roster');
     const code=(await model(host)).code;
-    await Promise.all([bind(pc,code,'妤萱'),bind(phone,code,'Darren')]);
+    await Promise.all([join(pc,code),join(phone,code)]);
     await host.page.locator('#class-student').selectOption({label:'昕倫'}); await click(host,'class-start');
     const platform=await Promise.all(clients.map(async d=>({name:d.name,...await d.page.evaluate(()=>({
       userAgent:navigator.userAgent, secure:window.isSecureContext, wakeLockAvailable:!!navigator.wakeLock,
@@ -116,7 +115,7 @@ function wakeAndroid() { adb(['input','keyevent','KEYCODE_WAKEUP']); }
       for (const [i,d] of clients.entries()) {
         await wait(d,({code,turn})=>window.lensModel?.code===code && window.lensModel.linkState==='online' && window.lensModel.handset?.turn===turn,{code,turn:saved.turn});
         const v=(await model(d)).handset;
-        assert.equal(v.question.text,saved.text); assert.equal(v.self,[-1,1,5][i]);
+        assert.equal(v.question.text,saved.text); assert.equal(v.anonymous,i!==0);
       }
       assert.equal((await model(host)).handset.choice,0); assert.equal((await model(host)).handset.received,1);
       assert.equal((await model(pc)).handset.choice,1);

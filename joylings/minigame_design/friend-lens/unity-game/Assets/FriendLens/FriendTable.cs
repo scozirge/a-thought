@@ -115,7 +115,8 @@ namespace FriendLens
         public void OpenAudience(string json)
         {
             if (save != null || handset != null || leaving) return;
-            if (classroomWire == null) classroomWire = new ClassroomChannel(gameObject.AddComponent<PhotonRoom>(), null, bank, ShowClassroom);
+            if (classroomWire == null) classroomWire = new ClassroomChannel(gameObject.AddComponent<PhotonRoom>(), null, bank, ShowClassroom)
+                { ForgetGuest = code => LensStore("guest-v2." + code, "") };
             if (string.IsNullOrEmpty(json)) { classroomWire.Browse(); Paint(); return; }
             try { classroomWire.Join(JsonConvert.DeserializeObject<AudienceJoin>(json)); }
             catch (JsonException) { Paint(); }
@@ -125,7 +126,6 @@ namespace FriendLens
         {
             if (handset != null)
             {
-                classroomWire?.MarkPresent();
                 LensStore("lesson-v2", JsonConvert.SerializeObject(handset));
             }
             else if (classroomWire?.guest?.session != null)

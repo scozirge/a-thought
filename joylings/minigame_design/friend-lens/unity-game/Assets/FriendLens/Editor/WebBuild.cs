@@ -99,7 +99,7 @@ namespace FriendLens.Editor
             }
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
             PlayerSettings.companyName = "AThought"; PlayerSettings.productName = "Friend Lens";
-            PlayerSettings.bundleVersion = "0.8.3"; PlayerSettings.WebGL.template = "PROJECT:FriendLens";
+            PlayerSettings.bundleVersion = "0.9.0"; PlayerSettings.WebGL.template = "PROJECT:FriendLens";
             PlayerSettings.runInBackground = true; PlayerSettings.SplashScreen.show = false;
             PlayerSettings.colorSpace = ColorSpace.Gamma;
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;

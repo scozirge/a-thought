@@ -124,6 +124,17 @@ namespace FriendLens
 
         public void Wake() { retryAt = 0; }
 
+        public async void ReconnectGuest()
+        {
+            if (target == null || target.host || !established || trying || !Running) return;
+            int attempt = ++generation;
+            trying = true; established = false;
+            var active = runner; runner = null;
+            Lost?.Invoke(); Status?.Invoke("retrying", "正在接回原房間…");
+            await DisposeRunner(active);
+            if (attempt == generation) { trying = false; retryAt = 0; }
+        }
+
         async void TryConnect()
         {
             if (target == null || trying || runner) return;
@@ -184,7 +195,8 @@ namespace FriendLens
             Lost?.Invoke();
             if (!target.confirmed && (reason == ShutdownReason.GameIdAlreadyExists || reason == ShutdownReason.ServerInRoom) && target.host && failures < 4)
                 target.code = UnityEngine.Random.Range(100000, 1000000).ToString();
-            else if (!target.confirmed)
+            else if (!target.confirmed && !(target.lesson && (reason == ShutdownReason.PhotonCloudTimeout
+                || reason == ShutdownReason.OperationTimeout || reason == ShutdownReason.ConnectionTimeout)))
             {
                 target = null;
                 string message = reason == ShutdownReason.GameNotFound ? "找不到這個房間，請確認六位房號。"
@@ -193,8 +205,8 @@ namespace FriendLens
                 Status?.Invoke("error", message);
                 return;
             }
-            retryAt = Time.realtimeSinceStartup + Mathf.Min(25f, Mathf.Pow(2, Mathf.Min(failures++, 5))) + UnityEngine.Random.value;
-            Status?.Invoke("retrying", "正在接回原房間…");
+            retryAt = Time.realtimeSinceStartup + Mathf.Min(target.lesson ? 10f : 25f, Mathf.Pow(2, Mathf.Min(failures++, 5))) + UnityEngine.Random.value;
+            Status?.Invoke("retrying", target.confirmed ? "正在接回原房間…" : "正在重新連線…");
         }
 
         public async Task Stop()

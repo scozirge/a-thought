@@ -113,8 +113,11 @@ window.lensStorage = {
       return;
     }
     if (key.startsWith('guest-v2.')) {
-      write('sessionStorage', key, json);
-      write('localStorage', key, json);
+      const code = key.slice('guest-v2.'.length);
+      write('sessionStorage', key, json || null);
+      write('localStorage', key, json || null);
+      if (json && JSON.parse(json).session?.confirmed) write('localStorage', 'last-audience-room', code);
+      else if (!json && read('localStorage','last-audience-room') === code) write('localStorage','last-audience-room',null);
       return;
     }
     if (activeTicket !== key) claim(key);
@@ -298,12 +301,12 @@ async function inviteClass() {
 }
 by('lesson-room').onclick = () => { if (model?.code) inviteClass(); else classAct('open-room'); };
 by('directory-refresh').onclick = () => send('OpenAudience', '');
+by('guest-resume').onclick = () => guestJoin(read('localStorage','last-audience-room'));
 by('guest-join-form').onsubmit = event => {
   event.preventDefault(); firstGuestCode = by('guest-code').value.trim();
   if (ready) guestJoin(firstGuestCode);
   else { show('guest-directory', false); words('guest-heading', '加入房間 ' + firstGuestCode); }
 };
-by('guest-bind-form').onsubmit = event => { event.preventDefault(); classAct('bind', Number(by('guest-name').value)); };
 by('class-name').oninput = () => { if (entryRoster) drawEntryRoster(); else if (model?.handset) classStartButton(model.handset); };
 by('class-add-form').onsubmit = e => { e.preventDefault(); addClassName(); };
 function rosterSize() {
@@ -390,7 +393,7 @@ let classDraft = -1, localDraft = -1, localTurn = -1;
 by('handset-next').onclick = () => {
   const v = model.handset;
   if (model.audience) { if (classDraft >= 0) classAct('ballot', classDraft); }
-  else if (v.phase === 'review' && v.expected === 1 && !v.received) classAct('solo-next', classDraft);
+  else if (v.soloReview) classAct('solo-next', classDraft);
   else classAct(v.phase === 'play' && v.correct < 0 ? 'reveal' : 'next');
 };
 
@@ -540,7 +543,7 @@ function syncBallotDialog(v) {
 }
 function drawClassQuestion(v, key, data) {
   const guest = !!data.audience, first = v.phase === 'play', revealed = first && v.correct >= 0;
-  const solo = !guest && !first && v.expected === 1 && v.received === 0;
+  const solo = !guest && v.soloReview;
   if (key !== roundKey) {
     classDraft = -1;
     words('round-no', (first ? '第一輪 ' : '第二輪 ') + v.number + ' / ' + v.total);
@@ -559,9 +562,7 @@ function drawClassQuestion(v, key, data) {
     button.disabled = guest ? !guestMayPick : !solo && (!first || revealed);
   });
   renderResults(revealed ? v : null, v.name);
-  let note = '';
-  if (guest && !revealed && v.choice >= 0) note = '已送出';
-  else if (guest && !revealed && first && v.self === v.target) note = '輪到你上台，請用房主手機選。';
+  const note = guest && !revealed && v.choice >= 0 ? '已送出' : '';
   show('class-feedback', !!note); words('class-feedback', note);
   show('class-votes', !solo && !revealed && (v.expected > 0 || (!guest && !!v.waiting?.length)));
   show('class-tally', v.expected > 0);
@@ -597,11 +598,16 @@ function drawClassScore(v, guest) {
   words('class-score-back', {sealed:'顯示結果',before:'看課程之後',after:'下一頁',end:''}[v.phase]);
 }
 function drawGuestLobby(v, data) {
-  const join = !v && !(data.code && data.linkState === 'online'), pick = v?.phase === 'pick', busy = ['connecting','retrying'].includes(data.linkState);
-  words('guest-heading', join ? busy ? '加入房間 ' + data.code : '選房間' : pick ? '你是誰？' : '等同學上台');
-  show('guest-directory', join && !busy); show('guest-bind-form', !!pick && !!v.waiting?.length);
-  if (join && !busy) {
-    const rooms = data.rooms || [], list = by('guest-rooms');
+  const busy = ['connecting','retrying'].includes(data.linkState);
+  const directory = !v && !busy && data.linkState !== 'online';
+  words('guest-heading', directory ? '選房間' : busy ? '連線中…' : '等房主出題');
+  show('guest-directory', directory);
+  if (directory) {
+    const last = read('localStorage','last-audience-room');
+    const resume = /^\d{6}$/.test(last);
+    show('guest-resume', resume);
+    if (resume) words('guest-resume', '接回房間 ' + last);
+    const rooms = (data.rooms || []).filter(code => code !== last), list = by('guest-rooms');
     if (list.dataset.codes !== rooms.join(',')) {
       list.dataset.codes = rooms.join(',');
       list.replaceChildren(...rooms.map(code => {
@@ -609,13 +615,11 @@ function drawGuestLobby(v, data) {
         button.type = 'button'; button.dataset.code = code; button.onclick = () => guestJoin(code); return button;
       }));
     }
-    show('directory-status', rooms.length === 0);
+    show('directory-status', rooms.length === 0 && !resume);
     words('directory-status', data.directory === 'ready' ? '還沒有人開房。' : data.directory === 'error' ? '暫時無法取得房間。' : '正在找房間…');
     show('directory-refresh', data.directory !== 'loading');
   }
-  if (pick && v.waiting?.length) selectNames(by('guest-name'), v.waiting, v.names, Number(by('guest-name').value));
-  by('guest-bind').disabled = data.pending || data.linkState !== 'online';
-  const message = pick && !v.waiting?.length ? '等房主加入你的名字。' : v?.phase === 'roster' ? '房號 ' + data.code : '';
+  const message = !directory && data.code ? '房號 ' + data.code : '';
   show('guest-message', !!message); words('guest-message', message);
 }
 function drawHandset(data) {
@@ -636,6 +640,8 @@ function drawHandset(data) {
   words('lesson-room', opening ? (data.linkState === 'retrying' ? '接回房間中…' : '開房中…') : data.code ? '房號 ' + data.code : '重新開房');
   const notice = data.notice || (data.pending ? '送出中…' : '');
   words('notice', notice); show('notice', !!notice);
+  show('class-reconnect', data.linkState === 'retrying');
+  show('change-room', guest);
   if (data.code) keepAwake();
   if (!playing) { renderResults(null); show('class-back', false); show('class-votes', false); show('handset-next', false); }
   if (!playing && by('answers').childElementCount) {
