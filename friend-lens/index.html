@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f7f9f8">
   <meta name="application-name" content="Friend Lens">
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.e7f9cf940fb2.css">
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.947457a55175.css">
   <title>朋友放大鏡</title>
 </head>
 <body data-phase="handset">
@@ -31,9 +31,8 @@
         <input id="class-name" aria-label="新增名字" placeholder="輸入名字" maxlength="24" autocomplete="off">
         <button id="class-add" type="submit">新增</button>
       </form>
-      <p id="class-count" class="class-count" hidden></p>
       <button id="class-start" class="primary wide" type="button">開始 5 題</button>
-      <button id="class-review" class="wide review-link" type="button"><span>第二輪驗收</span><span id="class-quota"></span></button>
+      <button id="class-review" class="review-button" type="button" aria-haspopup="dialog" disabled><span>驗收成果</span><span id="class-quota"></span></button>
     </section>
     <section id="lesson-guest" hidden>
       <h2 id="guest-heading" tabindex="-1">選房間</h2>
@@ -65,23 +64,21 @@
       <ul id="members" class="members"></ul>
     </section>
     <section id="round" hidden aria-labelledby="question">
-      <div class="round-meta"><span id="round-no" aria-live="polite"></span><span id="topic" hidden></span></div>
+      <div id="round-meta" class="round-meta"><span id="round-no" aria-live="polite"></span><span id="topic" hidden></span></div>
       <h2 id="question" tabindex="-1"></h2><p id="role" class="role" hidden></p>
       <div id="answers" class="answers" role="group" aria-label="答案選項"></div>
-      <p id="class-feedback" role="status" hidden></p>
+      <p id="class-feedback" role="status" tabindex="-1" hidden></p>
       <div id="class-votes" class="vote-line" hidden><span id="class-tally" aria-live="polite"></span><button id="class-local" class="under" hidden>同機作答</button></div>
       <div id="results" hidden>
         <p class="reveal-answer" id="reveal-answer" tabindex="-1">
-          <span class="reveal-choice"><span id="answer-owner"></span> <strong id="answer-value"></strong></span>
-          <span class="reveal-rate">答對率 <strong id="answer-rate"></strong></span>
+          <span class="reveal-choice">答案 <strong id="answer-value"></strong></span>
+          <span class="reveal-rate"><span id="rate-label">答對率</span> <strong id="answer-rate"></strong></span>
         </p>
-        <figure class="distribution" aria-labelledby="distribution-title">
-          <figcaption><h3 id="distribution-title">台下猜答</h3><span id="total"></span></figcaption>
-          <div class="distribution-body">
-            <div id="vote-pie" aria-hidden="true"></div>
-            <ul id="vote-legend" aria-label="各選項的票數和比例"></ul>
-          </div>
+        <figure id="distribution" class="distribution" aria-label="台下猜答比例">
+          <div id="vote-pie" aria-hidden="true"></div>
+          <ul id="vote-legend" aria-label="各選項的比例"></ul>
         </figure>
+        <p id="reveal-message"></p>
       </div>
       <div class="round-actions">
         <button id="handset-next" class="primary" hidden><span id="class-next-label">下一題</span></button>
@@ -93,7 +90,9 @@
     </section>
     <section id="class-score" hidden aria-labelledby="class-score-title">
       <h2 id="class-score-title" tabindex="-1"></h2>
-      <table id="class-score-table" hidden><thead><tr><th scope="col">同學</th><th scope="col">剛開始</th><th id="score-after-head" scope="col">課程之後</th></tr></thead><tbody id="class-score-people"></tbody></table>
+      <p id="ending-followup" hidden>好朋友之間，即使了解對方的優點跟缺點，還是能好好相處～</p>
+      <button id="class-home" class="primary" type="button" hidden>回到主頁</button>
+      <table id="class-score-table" aria-label="同學對你的了解度" hidden><thead><tr><th scope="col">同學</th><th scope="col">課程前</th><th scope="col">課程後</th></tr></thead><tbody id="class-score-people"></tbody></table>
       <button id="class-score-back" class="primary wide" hidden></button>
     </section>
     <section id="next-area" hidden aria-label="安排下一題">
@@ -140,5 +139,5 @@
 <dialog id="confirm" aria-labelledby="confirm-title"><h2 id="confirm-title"></h2><p id="confirm-copy"></p><div class="actions"><button id="no">返回</button><button id="yes" class="primary"></button></div></dialog>
 <dialog id="share" aria-labelledby="share-title"><h2 id="share-title">邀請朋友</h2><p>把房號或網址傳給朋友。</p><input id="share-text" readonly aria-label="邀請網址與房號"><button id="share-close" class="primary">完成</button></dialog>
 <div id="toast" role="status" hidden></div>
-<script id="lens-boot" src="client.5199c18d90fe.js" data-loader="Build/f3e0de9eabae0d0e3fcef704a2631d4b.loader.js" data-content-bytes="8321364" data-content="Build/f2df09a3cc0544f5113a8bdc65e1b4f4.data" data-framework="Build/668b5fed3d499491d115521f84bbfde0.framework.js" data-wasm-bytes="34128280" data-wasm="Build/d4db00bda99c066e37fe16efb113f881.wasm" data-version="0.9.0"></script>
+<script id="lens-boot" src="client.d17067a101b6.js" data-loader="Build/65f38ad798c00a2d5cc0eb8f17ef0c03.loader.js" data-content-bytes="8321193" data-content="Build/88bde0213ac961191dff8b4f6d366f69.data" data-framework="Build/668b5fed3d499491d115521f84bbfde0.framework.js" data-wasm-bytes="34128348" data-wasm="Build/1da746f7bfde2cb7ffb8230312f04b06.wasm" data-version="0.9.1"></script>
 </body></html>
