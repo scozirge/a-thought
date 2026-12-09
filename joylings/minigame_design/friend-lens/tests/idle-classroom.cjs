@@ -29,7 +29,7 @@ const model = client => client.page.evaluate(()=>window.lensModel);
 
 async function device(name, mobile, android) {
   const native = android && process.env.LENS_ANDROID_SERIAL;
-  let ctx, close;
+  let ctx, close, reopen;
   if (native) {
     const handset = (await _android.devices({omitDriverInstall:true})).find(d=>d.serial()===native);
     assert.ok(handset,'找不到指定的 Android 測試裝置');
@@ -40,6 +40,11 @@ async function device(name, mobile, android) {
       throw error;
     }
     close = () => handset.close();
+    // Closing the last Android tab returns to the launcher. Open Chrome again with the same profile.
+    reopen = async () => {
+      ctx = await handset.launchBrowser({pkg:'com.android.chrome'});
+      return ctx.pages()[0] || await ctx.newPage();
+    };
   } else {
     const browser = await chromium.launch({
       channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader'],
@@ -50,7 +55,7 @@ async function device(name, mobile, android) {
   }
   const url = native ? process.env.LENS_ANDROID_URL || base : base;
   const page = (native && ctx.pages()[0]) || await ctx.newPage();
-  const d = {name,close,ctx,page,opens:0,closes:0,errors:[]}; clients.push(d);
+  const d = {name,close,ctx,page,reopen,opens:0,closes:0,errors:[]}; clients.push(d);
   page.on('websocket',socket=>{
     if (!socket.url().startsWith('wss://')) return;
     d.opens++; socket.on('close',()=>d.closes++);
@@ -204,7 +209,8 @@ function wakeAndroid() { adb(['input','keyevent','KEYCODE_WAKEUP']); }
       await pause(empty*1000);
       const since=performance.now();
       await Promise.all(clients.map(async (d,i)=>{
-        d.page=await d.ctx.newPage();
+        d.page=d.reopen ? await d.reopen() : await d.ctx.newPage();
+        d.ctx=d.page.context();
         d.page.on('pageerror',e=>d.errors.push(e.message));
         await d.page.goto(links[i],{waitUntil:'domcontentloaded',timeout:120000});
       }));
