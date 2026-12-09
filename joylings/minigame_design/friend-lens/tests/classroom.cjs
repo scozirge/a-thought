@@ -212,8 +212,11 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     await vote(pc1,1); await wait(host,()=>window.lensModel.handset.received===1);
     await click(host,'class-back'); await phase(host,'roster');
     await click(host,'open-settings'); await click(host,'manage-students');
+    const turnBeforeRemoval=(await snap(host)).handset.turn;
     await host.page.locator('#remove-student').selectOption({label:'A'}); await click(host,'review-removal'); await click(host,'confirm-removal');
-    await phase(pc0,'pick'); await phase(pc1,'roster'); assert.equal((await snap(pc1)).handset.self,0);
+    await phase(pc0,'pick');
+    await turn(pc1,turnBeforeRemoval+1);
+    await phase(pc1,'roster'); assert.equal((await snap(pc1)).handset.self,0);
     await click(host,'class-start'); await phase(pc1,'play'); assert.equal((await snap(host)).handset.received,0);
     assert.equal((await snap(host)).handset.name,'小晴'); assert.equal((await snap(pc1)).handset.canVote,false);
     console.log('PASS 房主清除兩輪後保留房號與座位，台下同步回到名單；移除台上學生後釋出原座位，其餘電腦沒有換錯人。');

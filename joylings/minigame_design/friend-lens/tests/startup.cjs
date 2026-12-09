@@ -27,6 +27,7 @@ const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
     assert.equal(await page.locator('#practice-link').count(),0);
     assert.ok(!await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/Build/'))));
     await page.locator('#role-host').click();
+    await page.locator('#class-roster').waitFor({state:'visible'});
     assert.deepEqual(await page.locator('#class-student option').allTextContents(),classNames);
     assert.equal(await page.locator('#class-student').inputValue(),'0');
     assert.equal(await page.locator('#class-quota').innerText(),'0 題');
