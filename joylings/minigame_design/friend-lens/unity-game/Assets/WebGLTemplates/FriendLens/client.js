@@ -427,7 +427,6 @@ by('handset-next').onclick = () => {
   const v = model.handset;
   if (model.audience) { if (classDraft >= 0) classAct('ballot', classDraft); }
   else if (v.correct >= 0) classAct('next');
-  else if (v.soloReview && classDraft >= 0) classAct('solo-reveal', classDraft);
   else classAct('reveal');
 };
 
@@ -588,33 +587,33 @@ function syncBallotDialog(v) {
 function drawClassQuestion(v, key, data) {
   const guest = !!data.audience, first = v.phase === 'play', revealed = v.correct >= 0;
   const waiting = guest && !revealed && v.choice >= 0;
-  const solo = !guest && v.soloReview;
   if (key !== roundKey) {
     classDraft = -1;
     words('round-no', (first ? '第一輪 ' : '第二輪 ') + v.number + ' / ' + v.total);
     words('question', v.question.text);
     makeAnswers(v.question, i => {
       if (roundKey !== key) return;
-      if (guest || solo) { classDraft = i; drawClassQuestion(model.handset, key, model); }
+      if (guest) { classDraft = i; drawClassQuestion(model.handset, key, model); }
       else if (first) classAct('choose', i);
     });
   }
-  const choice = (guest || solo) && v.choice < 0 ? classDraft : v.choice;
+  let choice = v.choice;
+  if (guest && choice < 0) choice = data.pending ? data.pendingChoice : classDraft;
   const guestMayPick = v.canVote && data.linkState === 'online' && !data.pending;
   show('round-meta', !waiting && !revealed);
-  show('question', !waiting);
-  show('answers', !waiting && !revealed);
+  show('answers', !revealed && (guest || first));
+  by('answers').classList.toggle('submitted', waiting);
   Array.from(by('answers').children).forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === choice));
-    button.disabled = guest ? !guestMayPick : !solo && (!first || revealed);
+    button.disabled = guest ? !guestMayPick : !first || revealed;
   });
-  renderResults(revealed ? v : null, v.name);
+  renderResults(revealed ? v : null, v.name, guest ? v.choice : -1);
   show('class-feedback', waiting);
   words('class-feedback', waiting ? '等待 ' + v.name + ' 公布答案' : '');
-  show('class-votes', !waiting && !solo && !revealed && (v.expected > 0 || (!guest && !!v.waiting?.length)));
+  show('class-votes', !waiting && !revealed && (v.expected > 0 || (!guest && !!v.waiting?.length)));
   show('class-tally', v.expected > 0);
-  words('class-tally', (first ? '台下已答 ' : '全班已答 ') + v.received + ' / ' + v.expected);
-  show('class-local', !guest && !solo && !!v.waiting?.length);
+  words('class-tally', '台下已答 ' + v.received + ' / ' + v.expected);
+  show('class-local', !guest && !!v.waiting?.length);
   show('class-back', !guest && first);
   const submit = !guest || (v.canVote && !revealed);
   show('handset-next', submit);
@@ -624,9 +623,13 @@ function drawClassQuestion(v, key, data) {
   words('class-next-label', guest ? '送出答案' : nextLabel);
 }
 const ending = '除了讓別人認識自己很重要以外，去了解別人也非常重要。';
-function scoreCell(percent) {
+function scoreCell(percent, right, total) {
   const cell = node('td');
-  cell.textContent = percent < 0 ? '尚無猜答' : percent + '%';
+  if (total > 0) {
+    cell.append(node('strong', '', percent + '%'), node('span', 'score-votes', '答對 ' + right + '/' + total + ' 票'));
+  } else {
+    cell.textContent = '尚無猜答';
+  }
   return cell;
 }
 function drawClassScore(v, guest) {
@@ -639,7 +642,8 @@ function drawClassScore(v, guest) {
   show('class-home', v.phase === 'end');
   if (released) by('class-score-people').replaceChildren(...v.scores.map(row => {
     const tr = node('tr'), name = node('th','',row.name); name.scope = 'row';
-    tr.append(name, scoreCell(row.beforePercent), scoreCell(row.afterPercent));
+    tr.append(name, scoreCell(row.beforePercent, row.beforeRight, row.beforeTotal),
+      scoreCell(row.afterPercent, row.afterRight, row.afterTotal));
     return tr;
   }));
   show('class-score-back', !guest && (released || v.phase === 'sealed'));
@@ -725,7 +729,7 @@ function drawHandset(data) {
   }
   roundKey = key;
 }
-function renderResults(v, name) {
+function renderResults(v, name, personalChoice = -1) {
   const panel = by('results'), pie = by('vote-pie'), legend = by('vote-legend');
   by('round').classList.toggle('revealed', !!v);
   if (!v) {
@@ -761,7 +765,10 @@ function renderResults(v, name) {
     stops.push(color + ' ' + start + '%', color + ' ' + (100 * votesBefore / total) + '%');
     const row = node('li');
     row.style.setProperty('--slice', color);
-    row.append(node('span', 'legend-name', label), node('strong', 'legend-percent', v.percents[i] + '%'));
+    const option = node('span', 'legend-option');
+    option.append(node('span', 'legend-name', label));
+    if (i === personalChoice) option.append(node('span', 'legend-mine', '你選的'));
+    row.append(option, node('strong', 'legend-percent', v.percents[i] + '%'));
     rows.push(row);
   });
   pie.style.backgroundImage = total ? 'conic-gradient(' + stops.join(', ') + ')' : 'none';

@@ -34,6 +34,9 @@ async function checkPie(page, view, name) {
   assert.equal(await page.locator('#open-settings').isVisible(),false);
   const voted = view.question.choices.map((_,i)=>i).filter(i=>view.counts[i]>0);
   assert.deepEqual(await page.locator('.legend-name').allTextContents(),voted.map(i=>view.question.choices[i]));
+  const mine = page.locator('#vote-legend li').filter({has:page.locator('.legend-mine')});
+  assert.deepEqual(await mine.locator('.legend-name').allTextContents(),
+    view.anonymous && view.choice >= 0 ? [view.question.choices[view.choice]] : []);
   const total=view.counts.reduce((sum,n)=>sum+n,0);
   const rate=total ? Math.round(1000*view.counts[view.correct]/total)/10+'%' : '尚無猜答';
   assert.equal(await page.locator('#answer-rate').innerText(),rate);

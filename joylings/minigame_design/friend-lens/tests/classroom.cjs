@@ -30,6 +30,18 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
   async function vote(d,value) {
     await d.page.locator('#answers button').nth(value).click(); await click(d,'handset-next');
   }
+  async function checkSubmitted(d, v, guess) {
+    await wait(d,i=>window.lensModel.handset.choice===i,guess);
+    assert.equal(await d.page.locator('#question').innerText(),v.question.text);
+    const answers=d.page.locator('#answers');
+    assert.ok(await answers.isVisible());
+    assert.deepEqual(await answers.locator('button[aria-pressed=true]').allTextContents(),[v.question.choices[guess]]);
+    assert.equal(await answers.locator('button:enabled').count(),0);
+    assert.equal(await d.page.locator('#class-feedback').innerText(),'等待 '+v.name+' 公布答案');
+    assert.equal(await d.page.locator('#handset-next').isVisible(),false);
+    assert.equal(await d.page.locator('#results').isVisible(),false);
+    assert.equal(await d.page.locator('#round-meta').isVisible(),false);
+  }
   try {
     const pc1=await device(base.href);
     await click(pc1,'role-audience'); await wait(pc1,()=>window.lensModel?.directory==='ready');
@@ -81,7 +93,8 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     await resumed.locator('#handset-next').click(); await wait(late,()=>window.lensModel.handset.correct===0);
     await resumed.locator('#class-back').click(); await resumed.locator('#class-review').click(); await resumed.locator('#yes').click();
     await phase(late,'review');
-    await resumed.waitForFunction(()=>window.lensModel.handset.expected===1 && !window.lensModel.handset.soloReview);
+    await resumed.waitForFunction(()=>window.lensModel.handset.expected===1);
+    assert.equal(await resumed.locator('#answers').isVisible(),false);
     assert.ok(await resumed.getByRole('button',{name:'公布結果'}).isEnabled());
     await vote(late,0);
     await resumed.waitForFunction(()=>window.lensModel.handset.received===1);
@@ -91,7 +104,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     await other.ctx.close();
     console.log('PASS 台下從清單進房等待，途中用邀請加入能直接答當題；只有一台匿名觀眾也能驗收。房主換分頁仍保留原題。');
     const invite=new URL(base); invite.searchParams.set('class',code);
-    const pc0=await device(invite.href); await phase(pc0,'roster');
+    const pc0=await device(invite.href,true); await phase(pc0,'roster');
     const pcs=[pc0,pc1];
     for(const pc of pcs) {
       assert.equal(await pc.page.locator('#guest-heading').innerText(),'等房主出題');
@@ -147,17 +160,18 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
         assert.equal(await pcs[id].page.locator('body').innerText().then(t=>t.includes('輪到你上台')),false);
         assert.equal((await snap(voter)).handset.correct,-1);assert.equal((await snap(voter)).handset.choice,-1);
         const guess=id===0?(correct+1)%count:correct;
+        assert.equal(await voter.page.locator('#answers button[aria-pressed=true]').count(),0);
         if(id===0 && n===1) await voter.page.evaluate(()=>{window.holdClassVote=true;});
         await vote(voter,guess);
         if(id===0 && n===1) {
           await wait(voter,()=>window.lensModel.pending);
+          assert.equal((await snap(voter)).pendingChoice,guess);
+          assert.ok(await voter.page.locator('#answers button[aria-pressed=true]').isDisabled());
           await voter.page.reload({waitUntil:'domcontentloaded'});
         }
         await wait(host,()=>window.lensModel.handset.received===1);
-        await wait(voter,()=>window.lensModel.handset.choice>=0);
-        assert.equal(await voter.page.locator('#class-feedback').innerText(),'等待 '+v.name+' 公布答案');
-        assert.equal(await voter.page.locator('#answers').isVisible(),false);
-        assert.equal(await voter.page.locator('#round-meta').isVisible(),false);
+        await checkSubmitted(voter,v,guess);
+        if (id===1 && n===0) await voter.page.screenshot({path:path.join(out,'submitted-phone.png')});
         if(id===1 && n===1) {
           await host.page.reload({waitUntil:'domcontentloaded'});await turn(host,v.turn);
           await Promise.all(pcs.map(p=>turn(p,v.turn)));
@@ -206,12 +220,20 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       checkQuestion(v);
       const correct=history[v.target].get(v.question.text), key=v.target+'/'+v.question.text;
       assert.ok(!pairs.has(key));pairs.add(key);assert.ok(Number.isInteger(correct));
+      assert.equal(await host.page.locator('#answers').isVisible(),false);
+      assert.ok(await host.page.getByRole('button',{name:'公布結果'}).isEnabled());
       for(let p=0;p<2;p++) {
         const gv=(await snap(pcs[p])).handset;
         assert.equal(gv.question.text,v.question.text);assert.equal(await pcs[p].page.locator('#question').innerText(),v.question.text);
         assert.equal(gv.canVote,true);assert.equal(gv.correct,-1);assert.equal(gv.scores,null);assert.equal(gv.percents,null);
         const right=v.target===0 && p===0;
-        await vote(pcs[p],right?correct:(correct+1)%v.question.choices.length);
+        const guess=right?correct:(correct+1)%v.question.choices.length;
+        await vote(pcs[p],guess);
+        await checkSubmitted(pcs[p],v,guess);
+        if (n===0 && p===0) {
+          await pc0.page.reload({waitUntil:'domcontentloaded'}); await turn(pc0,v.turn);
+          await checkSubmitted(pc0,v,guess);
+        }
       }
       await wait(host,()=>window.lensModel.handset.received===2);await click(host,'handset-next');
       await wait(pc0,c=>window.lensModel.handset.correct===c,correct);
@@ -229,10 +251,11 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       await phase(d,'after'); const s=(await snap(d)).handset.scores;
       assert.deepEqual(s.map(x=>[x.beforePercent,x.afterPercent]),[[0,50],[100,0]]);
       assert.ok(s.every(x=>x.beforeTotal===10 && x.afterTotal===10));
-      assert.deepEqual(await d.page.locator('#class-score-people td').allTextContents(),['0%','50%','100%','0%']);
+      assert.deepEqual(await d.page.locator('#class-score-people td').allTextContents(),
+        ['0%答對 0/10 票','50%答對 5/10 票','100%答對 10/10 票','0%答對 0/10 票']);
     }
     await pc0.page.screenshot({path:path.join(out,'audience-results.png')});
-    console.log('PASS 一支房主手機＋兩台 Photon 電腦，兩輪投票、刷新補票與回房，全班同步公布課前課後百分比。');
+    console.log('PASS 房主和兩台 Photon 台下裝置，手機與桌機兩輪送出後仍可看原選項，刷新補票與公布成績同步。');
     for (const pc of pcs) assert.equal(await pc.page.locator('#open-settings').isVisible(),false);
     async function resetLesson() {
       await click(host,'open-settings'); await click(host,'advanced-settings'); await click(host,'open-reset');
@@ -265,7 +288,8 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     for(const pc of pcs) { await phase(pc,'play'); assert.equal((await snap(pc)).handset.canVote,true); }
     console.log('PASS 重置、移除台上學生、換人後，兩台匿名觀眾都能繼續猜答。');
     for (const section of ['play','review']) {
-      for (const guesses of [[],[0],[0,1]]) {
+      const rounds = section==='play' ? [[],[1],[0,0]] : [[],[0],[]];
+      for (const guesses of rounds) {
         const v=(await snap(host)).handset;
         await Promise.all(pcs.map(p=>turn(p,v.turn)));
         assert.equal(v.phase,section);
@@ -295,8 +319,12 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     }
     await phase(host,'sealed'); await click(host,'class-score-back');
     await phase(pc1,'after');
-    assert.deepEqual(await pc1.page.locator('#class-score-people tr').allTextContents(),['小晴67%67%']);
-    console.log('PASS 兩輪均可零票或提前公布，過半、平手與逾時的票正確處理，課前課後並排。');
+    for (const d of devices) {
+      await phase(d,'after');
+      assert.deepEqual(await d.page.locator('#class-score-people tr > *').allTextContents(),
+        ['小晴','67%答對 2/3 票','100%答對 1/1 票']);
+    }
+    console.log('PASS 兩輪已送出的選項保持可見，課前 2/3 為 67%、課後 1/1 為 100%，未答和逾時票不計。');
     await click(host,'class-score-back');
     for (const d of devices) {
       await phase(d,'end'); assert.equal(await d.page.locator('#class-score-title').innerText(),ending);

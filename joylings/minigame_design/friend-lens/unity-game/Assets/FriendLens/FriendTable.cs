@@ -141,7 +141,8 @@ namespace FriendLens
                 LensDisplay(JsonConvert.SerializeObject(new {
                     status = "handset", audience = handset == null, handset = handset != null ? handset.View() : classroomWire.view,
                     code = classroomWire?.Code ?? "", linkState = classroomWire?.status ?? "", notice = classroomWire?.notice ?? "",
-                    pending = classroomWire?.guest?.pending != null, rooms = classroomWire?.Rooms, directory = classroomWire?.DirectoryState
+                    pending = classroomWire?.guest?.pending != null, pendingChoice = classroomWire?.guest?.pending?.choice ?? -1,
+                    rooms = classroomWire?.Rooms, directory = classroomWire?.DirectoryState
                 }));
                 return;
             }

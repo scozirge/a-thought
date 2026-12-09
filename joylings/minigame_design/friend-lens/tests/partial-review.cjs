@@ -55,13 +55,14 @@ const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
     for (let i=0;i<19;i++) {
       const v=await state(); assert.equal(v.total,19); assert.equal(v.number,i+1);
       assert.ok(first.has(v.question.text) && !seen.has(v.question.text)); seen.add(v.question.text);
-      assert.equal(v.expected,4); assert.deepEqual(v.waiting,here);
+      const audience=here.filter(id=>id!==v.target);
+      assert.equal(v.expected,3); assert.deepEqual(v.waiting,audience);
       counts[v.target]++; assert.ok(Math.max(...counts)-Math.min(...counts)<=1);
       if (i===8) {
         await page.reload(); await page.waitForFunction(()=>window.lensModel?.handset?.phase==='review');
         assert.equal((await state()).question.text,v.question.text);
       }
-      await votes(here); await click('handset-next'); await click('handset-next');
+      await votes(audience); await click('handset-next'); await click('handset-next');
     }
     assert.deepEqual(counts,[5,5,5,4]); assert.equal((await state()).phase,'sealed');
     await click('class-score-back');

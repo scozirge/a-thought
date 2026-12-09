@@ -25,6 +25,7 @@ namespace FriendLens.Editor
             CheckRosterChanges(bank);
             CheckPartialReview(bank);
             CheckAnonymousAudience(bank);
+            CheckWeightedScores(bank);
             var room = HostClassroom.Open(bank, "");
             bool Act(string op, int value = 0, string name = null) => room.Act(bank,
                 new Intent { op = op, value = value, nick = name, round = room.revision, turn = room.turn });
@@ -77,9 +78,10 @@ namespace FriendLens.Editor
             {
                 var v = room.View();
                 int answer = room.students[v.target].cards[room.review[i].entry].answer;
-                Check(!Act("next") && !Act("solo-reveal") && !Act("publish") && v.correct == -1 && v.scores == null && v.expected == 5, "先公布當題，最後收卷");
+                Check(!Act("next") && !Act("choose", 0) && !Act("publish") && v.correct == -1 && v.scores == null && v.expected == 4, "驗收沿用第一輪答案，先公布當題，最後收卷");
+                Check(!room.Vote(v.target, room.turn, answer) && !v.waiting.Contains(v.target), "不讓台上本人猜自己的答案");
                 for (int peer = 0; peer < 5; peer++)
-                    Check(room.Vote(peer, room.turn, (v.target == 0) != (peer == v.target) ? answer : (answer + 1) % v.question.choices.Length), "全班都可以答");
+                    if (peer != v.target) Check(room.Vote(peer, room.turn, v.target == 0 ? answer : (answer + 1) % v.question.choices.Length), "每位台下同學都可以答");
                 if (i == 7)
                 {
                     room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
@@ -90,12 +92,12 @@ namespace FriendLens.Editor
                     int expectedIndex = copy.review.Take(i).Count(p => p.student != target);
                     Check(copy.Act(bank, new Intent { op = "remove-student", round = copy.revision, value = target, nick = copy.students[target].name })
                         && copy.review.Count == 20 && copy.reviewIndex == expectedIndex && copy.View().name == nextName
-                        && copy.View().expected == 4 && HostClassroom.Open(bank, JsonConvert.SerializeObject(copy)).phase == "review",
+                        && copy.View().expected == 3 && HostClassroom.Open(bank, JsonConvert.SerializeObject(copy)).phase == "review",
                         "驗收中移除學生會跳過其題目並保留已考進度");
                 }
                 Check(room.View("audience").correct == -1 && room.View().percents == null && room.View().scores == null, "考試中不公開答案");
                 Go("reveal");
-                Check(room.View("audience").correct == answer && room.View().counts.Sum() == 5 && !room.Vote(0, room.turn, answer), "驗收只公布當題並停止收票");
+                Check(room.View("audience").correct == answer && room.View().counts.Sum() == 4 && !room.Vote(0, room.turn, answer), "驗收只公布當題並停止收票");
                 Go("next");
             }
             Check(room.phase == "sealed" && room.View("audience").scores == null, "等房主顯示結果");
@@ -118,15 +120,16 @@ namespace FriendLens.Editor
             Go("start");
             for (int i = 0; i < 5; i++) { Go("choose", 0); Go("reveal"); Go("next"); }
             Go("review");
-            Check(!Act("next") && !Act("solo-reveal", -1), "略過單人猜答時不填入假票");
-            for (int i = 0; i < 5; i++) { Go("solo-reveal", room.View().question.choices.Length - 1); Go("next"); }
-            Check(room.students[0].cards.All(c => c.after.Count == 1), "單人考試每題一票");
+            Check(!Act("next") && !Act("solo-reveal", 1), "舊版房主猜答操作不能產生選票");
+            for (int i = 0; i < 5; i++) { Go("reveal"); Go("next"); }
+            Check(room.students[0].cards.All(c => c.after.Count == 0), "房主直接公布第一輪答案");
             Go("publish");
             Check(room.View().scores[0].beforePercent == -1 && room.View().scores[0].afterPercent == -1, "尚無猜答不顯示為零分");
 
             var archived = new QuestionBank(System.IO.File.ReadAllText("Assets/FriendLens/Editor/questions-v1-round.txt"));
             var cards = room.students[0].cards;
-            cards[0].question = archived.Items[0]; cards[0].answer = 0; cards[0].after[0] = 0;
+            foreach (var card in cards) card.after[0] = 0; // Older single-phone reviews saved a guess by the subject.
+            cards[0].question = archived.Items[0]; cards[0].answer = 0;
             var edited = cards[1].question;
             cards[1].question = new Question { text = edited.text, choices = edited.choices.Reverse().ToArray() };
             var current = cards.Skip(2).ToArray();
@@ -145,7 +148,7 @@ namespace FriendLens.Editor
             for (int i = 0; i < 2; i++) { Go("choose", 0); Go("reveal"); Go("next"); }
             Go("review");
             Check(room.reviewIndex == 3 && room.View().number == 4, "已答過的有效姓名與題目不重考");
-            for (int i = 0; i < 2; i++) { Go("solo-reveal", 0); Go("next"); }
+            for (int i = 0; i < 2; i++) { Go("reveal"); Go("next"); }
             Check(room.phase == "sealed", "補答完即可顯示成果");
         }
 
@@ -165,7 +168,7 @@ namespace FriendLens.Editor
             room.SetAudience(new[] { second });
             Check(room.View(second).choice == 1 && room.View().expected == 2 && Act("reveal") && room.View().counts[1] == 1,
                 "房主重開保留匿名票和離線前的票");
-            Check(Act("roster") && Act("review") && !room.View().soloReview && room.View(second).canVote,
+            Check(Act("roster") && Act("review") && room.View().canAdvance && room.View(second).canVote,
                 "一台台下裝置也能驗收，不會切換為房主單人作答");
             Check(room.VoteAudience(second, room.turn, 1) && Act("reveal") && Act("next") && Act("publish"), "匿名驗收收卷");
             var score = room.View().scores.Single();
@@ -178,6 +181,35 @@ namespace FriendLens.Editor
                 && room.View().counts.Sum() == 0 && !room.VoteAudience(second, room.turn, 2), "驗收零票也能公布真實答案");
             room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
             Check(room.View().correct == 2 && Act("next") && Act("publish") && room.View().scores[0].afterPercent == -1, "接回空票結果後可收卷");
+        }
+
+        static void CheckWeightedScores(QuestionBank bank)
+        {
+            string ticket = Guid.NewGuid().ToString("N");
+            var room = HostClassroom.Open(bank, "", new[] { "昕倫", "小晴" });
+            bool Act(string op, int value = 0) => room.Act(bank, new Intent { op = op, value = value, turn = room.turn, round = room.revision });
+            room.SetAudience(new[] { ticket });
+            Check(Act("start") && Act("choose", 0) && room.Vote(1, room.turn, 0) && room.VoteAudience(ticket, room.turn, 0)
+                && Act("reveal") && room.View().counts[0] == 2 && Act("next"), "第一題兩人都猜對");
+            Check(Act("choose", 1) && room.VoteAudience(ticket, room.turn, 0) && Act("reveal") && room.View().counts[0] == 1
+                && Act("roster") && Act("review"), "第二題一人猜錯");
+            for (int i = 0; i < 2; i++)
+            {
+                var pair = room.review[room.reviewIndex];
+                var card = room.students[pair.student].cards[pair.entry];
+                card.after[pair.student] = 2; // Simulate a saved vote from an older host.
+                room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
+                room.SetAudience(new[] { ticket });
+                Check(room.View().received == 0 && !Act("choose", 2), "舊房主的答案不算台下票，也不能改正解");
+                int expected = pair.entry == 0 ? 1 : 0;
+                if (expected == 1) Check(room.VoteAudience(ticket, room.turn, card.answer), "台下送出驗收選票");
+                Check(Act("reveal") && room.View().correct == card.answer && room.View().counts.Sum() == expected
+                    && room.View().counts[card.answer] == expected && Act("next"), "揭曉沿用第一輪答案，只計實際台下票");
+            }
+            Check(Act("publish"), "公布每位同學的了解度");
+            var score = room.View(ticket).scores.Single();
+            Check(score.beforeRight == 2 && score.beforeTotal == 3 && score.beforePercent == 67
+                && score.afterRight == 1 && score.afterTotal == 1 && score.afterPercent == 100, "用每輪所有有效猜答計算了解度");
         }
 
         static void CheckPartialReview(QuestionBank bank)
@@ -204,10 +236,11 @@ namespace FriendLens.Editor
             {
                 var v = room.View();
                 var pair = room.review[room.reviewIndex];
-                Check(v.expected == 4 && v.total == 19 && pair.student < 4 && seen.Add((pair.student,pair.entry)), "只驗收有效、不重複的配對");
+                Check(v.expected == 3 && v.total == 19 && pair.student < 4 && seen.Add((pair.student,pair.entry)), "只驗收有效、不重複的配對");
                 counts[pair.student]++;
                 Check(counts.Max() - counts.Min() <= 1, "驗收依人平均輪抽");
-                for (int voter = 0; voter < 4; voter++) Check(room.Vote(voter, room.turn, 1), "出席學生完成驗收");
+                for (int voter = 0; voter < 4; voter++)
+                    if (voter != pair.student) Check(room.Vote(voter, room.turn, 1), "台下出席學生完成驗收");
                 if (i == 7) room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
                 Check(Act("reveal") && Act("next"), "驗收進度可接回");
             }

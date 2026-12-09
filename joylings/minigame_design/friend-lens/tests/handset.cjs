@@ -30,15 +30,15 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       const counts = Array(count).fill(0);
       await click('class-local');
       for (let id = 0; id < names.length; id++) {
-        if (first && id === target) continue;
+        if (id === target) continue;
         const right = first ? (target === 1 || (target > 1 && (id + round) % 2 === 0))
-          : (id === target ? target !== 0 : target === 0 || (target > 1 && (id + round) % 3 !== 0));
+          : target === 0 || (target > 1 && (id + round) % 3 !== 0);
         const choice = first && target===0 && round===0 ? (id-1)%3 : right ? correct : (correct + 1) % count;
         counts[choice]++;
         await page.locator('#ballot-student').selectOption(String(id));
         await page.locator('#ballot-answers button').nth(choice).click();
         await click('ballot-send');
-        if (id !== target) { expected.total++; if (choice === correct) expected.right++; }
+        expected.total++; if (choice === correct) expected.right++;
       }
       assert.equal(await page.locator('#class-ballot').isVisible(),false);
       return counts;
@@ -93,7 +93,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       await votes(id,false,i,correct,after[id]);
       if (i === 6) {
         await ctx.setOffline(false); await page.close(); await open(); await ctx.setOffline(true);
-        assert.equal((await state()).turn,v.turn); assert.equal((await state()).received,names.length);
+        assert.equal((await state()).turn,v.turn); assert.equal((await state()).received,names.length-1);
       }
       assert.equal((await state()).correct,-1); await click('handset-next');
       if (i === 0) await checkPie(page,await state(),v.name);
@@ -109,7 +109,9 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       const row=results[i]; assert.equal(row.name,names[i]);
       assert.deepEqual([row.beforeRight,row.beforeTotal,row.beforePercent],[before[i].right,guessesPerStudent,Math.round(before[i].right*100/guessesPerStudent)]);
       assert.deepEqual([row.afterRight,row.afterTotal,row.afterPercent],[after[i].right,guessesPerStudent,Math.round(after[i].right*100/guessesPerStudent)]);
-      assert.deepEqual(await page.locator('#class-score-people tr').nth(i).locator('th,td').allTextContents(),[names[i],row.beforePercent+'%',row.afterPercent+'%']);
+      assert.deepEqual(await page.locator('#class-score-people tr').nth(i).locator('th,td').allTextContents(),
+        [names[i], row.beforePercent+'%答對 '+row.beforeRight+'/'+guessesPerStudent+' 票',
+          row.afterPercent+'%答對 '+row.afterRight+'/'+guessesPerStudent+' 票']);
     }
     await page.screenshot({path:path.join(out,'comparison.png')});
     for(const width of [320,390,945,1365]) {
@@ -126,7 +128,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     await page.screenshot({path:path.join(out,'ending.png')});
     assert.equal(await page.evaluate(()=>localStorage.getItem('friend-lens.v1.last-classroom')),legacy);
     assert.deepEqual(errors,[]);
-    console.log('PASS 九位預設學生共用手機，兩輪各 45 題、765 張猜答，姓名題目配對不重複。');
+    console.log('PASS 九位預設學生共用手機，兩輪各 45 題、720 張台下猜答，姓名題目配對不重複。');
 
     const solo = await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
     page = await solo.newPage();
@@ -152,8 +154,9 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     for (let i=0; i<5; i++) {
       assert.equal((await state()).number,i+1); assert.ok(await page.locator('#handset-next').isEnabled());
       assert.equal(await page.locator('#class-local').isVisible(),false);
-      if (i>0) { await options().first().click(); await options().last().click(); }
+      assert.equal(await page.locator('#answers').isVisible(),false);
       await click('handset-next');
+      assert.equal((await state()).correct,(await state()).question.choices.length-1);
       if (i===0) { const v=await state(); await checkPie(page,v,v.name); }
       await click('handset-next');
     }
@@ -204,7 +207,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     assert.equal(firstRound.size,5); await click('class-review'); await click('yes');
     for (let i=0; i<5; i++) {
       const v=await state(); checkQuestion(v); recall.add(v.question.text);
-      await options().first().click(); await click('handset-next'); await click('handset-next');
+      await click('handset-next'); await click('handset-next');
     }
     assert.deepEqual(recall,firstRound); assert.equal((await state()).phase,'sealed');
     console.log('PASS test 的海報舊題由兩種存檔接回都換成指定題，五題及整輪驗收逐項符合題庫，再刷新保留新答案。');
