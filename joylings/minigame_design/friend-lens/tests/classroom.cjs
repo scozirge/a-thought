@@ -57,6 +57,15 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     await list.locator('[data-code="'+otherCode+'"]').waitFor({timeout:60000});
     await list.locator('[data-code="'+code+'"]').click();
     await phase(pc1,'roster'); assert.equal((await snap(pc1)).code,code);
+    const secondRoomPage=await pc1.ctx.newPage();
+    await secondRoomPage.goto(new URL('?class='+otherCode,base).href);
+    await secondRoomPage.waitForFunction(()=>window.lensModel?.handset?.phase==='roster');
+    await host.page.locator('#class-student').selectOption('1');
+    await wait(pc1,()=>window.lensModel.handset.selected===1);
+    assert.equal(await pc1.page.evaluate(()=>localStorage.getItem('friend-lens.v1.last-audience-room')),otherCode);
+    await host.page.locator('#class-student').selectOption('0');
+    await secondRoomPage.close();
+    await pc1.page.reload({waitUntil:'domcontentloaded'}); await phase(pc1,'roster');
     await click(other,'class-start'); await other.page.locator('#answers button').first().click();
     const late=await device(new URL('?class='+otherCode,base).href); devices.pop();
     await phase(late,'play');

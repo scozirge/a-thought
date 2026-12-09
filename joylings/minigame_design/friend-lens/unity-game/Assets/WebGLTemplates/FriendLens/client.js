@@ -15,7 +15,7 @@ const prefix = soloMode ? 'friend-lens.solo.v1.' : 'friend-lens.v1.';
 const presetNames = Array.from(by('class-student').options, option => option.text);
 let mode = /^\d{6}$/.test(invited) ? 'join' : 'create';
 let ready = false, model, draft = -1, roundKey = '', seatKey = '', confirmAction, toastTimer, wakeLock, waking = false;
-let entryRoster, firstGuestCode = query.get('class') || '';
+let entryRoster, firstGuestCode = query.get('class') || '', rememberGuestRoom = '';
 
 function toast(message) {
   words('toast', message); show('toast', true);
@@ -116,7 +116,10 @@ window.lensStorage = {
       const code = key.slice('guest-v2.'.length);
       write('sessionStorage', key, json || null);
       write('localStorage', key, json || null);
-      if (json && JSON.parse(json).session?.confirmed) write('localStorage', 'last-audience-room', code);
+      if (json && rememberGuestRoom === code && JSON.parse(json).session?.confirmed) {
+        rememberGuestRoom = '';
+        write('localStorage', 'last-audience-room', code);
+      }
       else if (!json && read('localStorage','last-audience-room') === code) write('localStorage','last-audience-room',null);
       return;
     }
@@ -279,6 +282,7 @@ function selectNames(element, ids, names, chosen) {
 }
 function guestJoin(code) {
   if (!/^\d{6}$/.test(code)) { send('OpenAudience', ''); return; }
+  rememberGuestRoom = code;
   const key = 'guest-v2.' + code;
   let saved = null;
   try { saved = JSON.parse(read('sessionStorage', key) || read('localStorage', key) || 'null'); } catch {}
