@@ -38,6 +38,7 @@
     <section id="lesson-guest" hidden>
       <h2 id="guest-heading" tabindex="-1">選房間</h2>
       <div id="guest-directory" hidden>
+        <button id="guest-resume" class="primary" type="button" hidden></button>
         <div id="guest-rooms" class="settings-menu" aria-label="可加入的房間"></div>
         <p id="directory-status" role="status">正在找房間…</p>
         <button id="directory-refresh" class="under" type="button" hidden>重新整理</button>
@@ -45,7 +46,6 @@
           <form id="guest-join-form" class="name-line"><input id="guest-code" aria-label="六位房號" placeholder="六位房號" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" required><button class="primary">加入</button></form>
         </details>
       </div>
-      <form id="guest-bind-form" class="name-line" hidden><select id="guest-name" aria-label="我的名字"></select><button id="guest-bind" class="primary">入座</button></form>
       <p id="guest-message" role="status" hidden></p>
     </section>
     <section id="entry" hidden aria-labelledby="entry-title">
@@ -101,6 +101,7 @@
     </section>
     <p id="wait-hint" class="hint" hidden></p>
     <p id="notice" role="status" aria-live="polite" hidden></p>
+    <div id="class-reconnect" hidden><a class="join-link" href="">接回房間</a> <a id="change-room" class="join-link" href="?mode=audience" hidden>選其他房間</a></div>
     <div id="stay" hidden><button id="leave" class="under">離開房間</button></div>
     <div id="settings-entry" hidden><button id="open-settings" class="under" type="button">課程設定</button></div>
   </div>
@@ -139,5 +140,5 @@
 <dialog id="confirm" aria-labelledby="confirm-title"><h2 id="confirm-title"></h2><p id="confirm-copy"></p><div class="actions"><button id="no">返回</button><button id="yes" class="primary"></button></div></dialog>
 <dialog id="share" aria-labelledby="share-title"><h2 id="share-title">邀請朋友</h2><p>把房號或網址傳給朋友。</p><input id="share-text" readonly aria-label="邀請網址與房號"><button id="share-close" class="primary">完成</button></dialog>
 <div id="toast" role="status" hidden></div>
-<script id="lens-boot" src="client.385f8ddfc127.js" data-loader="Build/cf83868dbd76f48953d73d16b1f0525d.loader.js" data-content-bytes="8320297" data-content="Build/ca405daf4fe78dabf2201887a5ce838e.data" data-framework="Build/caedac905e2786c2f0d2c7a821b2206c.framework.js" data-wasm-bytes="34127137" data-wasm="Build/a6ae0a6d113eb852713bf82f6fdb8d08.wasm" data-version="0.8.3"></script>
+<script id="lens-boot" src="client.ccf8761d4695.js" data-loader="Build/f3e0de9eabae0d0e3fcef704a2631d4b.loader.js" data-content-bytes="8321364" data-content="Build/f2df09a3cc0544f5113a8bdc65e1b4f4.data" data-framework="Build/668b5fed3d499491d115521f84bbfde0.framework.js" data-wasm-bytes="34128280" data-wasm="Build/d4db00bda99c066e37fe16efb113f881.wasm" data-version="0.9.0"></script>
 </body></html>
