@@ -1,9 +1,55 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const http = require('node:http');
+const {gzipSync, brotliCompressSync} = require('node:zlib');
 const {chromium} = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const {classNames} = require('./questions.cjs');
 const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
+
+async function checkDownloadPaths(page) {
+  const bytes = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]);
+  const gzip = gzipSync(bytes), requests = [];
+  const cases = [
+    {name:'native', encoding:'gzip', expected:['wasm']},
+    {name:'static', packed:gzip, expected:['wasm','wasm.gz']},
+    {name:'encoded', packed:gzip, archiveEncoding:'gzip', expected:['wasm','wasm.gz']},
+    {name:'wrapped', packed:brotliCompressSync(gzip), archiveEncoding:'br', expected:['wasm','wasm.gz']},
+    {name:'missing', expected:['wasm','wasm.gz','wasm']}
+  ];
+  // Use real HTTP so the browser applies Content-Encoding before the game's fetch handler sees the body.
+  const client = await page.locator('#lens-boot').evaluate(el=>el.src);
+  const html = fs.readFileSync(path.join(__dirname,'../unity-game/Assets/WebGLTemplates/FriendLens/index.html'),'utf8')
+    .replace('src="client.js"', 'src="' + client + '"');
+  const server = http.createServer((req,res) => {
+    if (req.url === '/') return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(html);
+    if (req.url === '/style.css') return res.writeHead(200,{'Content-Type':'text/css'}).end();
+    const item = cases.find(c=>req.url.split('.')[0] === '/' + c.name);
+    if (!item) return res.writeHead(404).end();
+    const archive = req.url.endsWith('.gz');
+    requests.push([req.method, archive ? 'wasm.gz' : 'wasm']);
+    if (archive && !item.packed) return res.writeHead(404).end();
+    const encoding = archive ? item.archiveEncoding : item.encoding;
+    if (encoding) res.setHeader('Content-Encoding',encoding);
+    res.setHeader('Cache-Control','no-store');
+    res.end(archive ? item.packed : encoding ? gzip : bytes);
+  });
+  const fixture = await page.context().newPage();
+  try {
+    await new Promise((resolve,reject)=>server.once('error',reject).listen(0,'127.0.0.1',resolve));
+    await fixture.goto('http://127.0.0.1:' + server.address().port + '/');
+    for (const item of cases) {
+      const saved = await fixture.evaluate(async name => {
+        const url = new URL(name + '.wasm', location.href);
+        const restore = configureStaticDownloads({wasm:url, content:url+'.data', wasmBytes:8});
+        try { return Array.from(new Uint8Array(await (await fetch(new Request(url))).arrayBuffer())); }
+        finally { restore(); }
+      }, item.name);
+      assert.deepEqual(saved,Array.from(bytes),item.name);
+      assert.deepEqual(requests.splice(0),item.expected.map(file=>['GET',file]),item.name);
+    }
+  } finally { await fixture.close(); server.close(); server.closeAllConnections?.(); }
+}
 
 (async () => {
   const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
@@ -55,6 +101,7 @@ const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
     assert.deepEqual(images,[]);
     assert.equal(await page.locator('img, picture, .poster, #answers button > *').count(),0);
     assert.deepEqual(await page.locator('#answers button').allTextContents(),state.question.choices);
+    await checkDownloadPaths(page);
 
     const failed = await browser.newContext();
     await failed.route('**/*.loader.js', r=>r.abort('failed'));
@@ -63,7 +110,21 @@ const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
     await missing.waitForSelector('#loading.load-error #load-retry',{state:'visible'});
     assert.match(await missing.locator('#load-message').innerText(),/載入失敗/);
     assert.equal(await missing.locator('#load-percent').innerText(),'');
+    assert.equal(await missing.locator('#class-roster').isVisible(),false);
+    assert.equal(await missing.locator('#load-retry').evaluate(el=>document.activeElement===el),true);
+    await failed.unroute('**/*.loader.js');
+    await missing.locator('#load-retry').click();
+    await missing.waitForFunction(()=>window.lensModel?.handset?.phase==='roster');
     await failed.close();
+
+    const unsupported = await browser.newContext();
+    await unsupported.addInitScript(()=>{ window.WebAssembly = undefined; });
+    const oldBrowser = await unsupported.newPage(), downloads = [];
+    oldBrowser.on('request',r=>{ if (r.url().includes('/Build/')) downloads.push(r.url()); });
+    await oldBrowser.goto(new URL('?mode=host',base).href);
+    assert.match(await oldBrowser.locator('#load-message').innerText(),/更新或換個瀏覽器/);
+    assert.deepEqual(downloads,[]);
+    await unsupported.close();
 
     const catalog = await browser.newContext({javaScriptEnabled:false});
     const reader = await catalog.newPage(), requests = [];
@@ -75,6 +136,6 @@ const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
     const bank = fs.readFileSync(path.resolve(__dirname,'../unity-game/Assets/Resources/questions.txt'),'utf8').trim().split(/\r?\n/)
       .map(line => line.split('|').slice(1).join('|').replace('{name}', 'A'));
     assert.deepEqual(entries,bank); assert.ok(!requests.some(s=>s.includes('/Build/')));
-    console.log('PASS 下載前可新增與選名字，刷新後只開始一次。限制行內和 Blob 腳本時可玩，缺少載入檔時可重試，靜態題庫與遊戲逐題相符。');
+    console.log('PASS 下載前可選人，刷新後只開始一次。壓縮資源直接下載，靜態站與缺少壓縮檔時都能讀回正確內容。限制腳本、載入重試與靜態題庫檢查通過。');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

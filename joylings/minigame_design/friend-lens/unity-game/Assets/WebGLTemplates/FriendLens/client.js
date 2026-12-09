@@ -668,19 +668,23 @@ function drawClassScore(v, guest) {
   show('class-score-table', released); by('class-score').classList.toggle('ending', v.phase === 'end');
   show('ending-followup', v.phase === 'end');
   show('class-home', v.phase === 'end');
-  if (released) by('class-score-people').replaceChildren(...v.scores.map(row => {
-    const tr = node('tr'), name = node('th'); name.scope = 'row';
-    if (!guest && row.questions?.length) {
-      const button = node('button', 'under', row.name);
-      button.type = 'button'; button.setAttribute('aria-haspopup', 'dialog');
-      button.setAttribute('aria-label', '查看' + row.name + '的逐題票數');
-      button.onclick = () => openScoreDetails(row);
-      name.append(button);
-    } else name.textContent = row.name;
-    tr.append(name, scoreCell(row.beforePercent, row.beforeRight, row.beforeTotal),
-      scoreCell(row.afterPercent, row.afterRight, row.afterTotal));
-    return tr;
-  }));
+  const people = by('class-score-people');
+  if (released && (!people.hasChildNodes() || people.dataset.revision !== String(v.revision))) {
+    people.replaceChildren(...v.scores.map(row => {
+      const tr = node('tr'), name = node('th'); name.scope = 'row';
+      if (!guest && row.questions?.length) {
+        const button = node('button', 'under', row.name);
+        button.type = 'button'; button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-label', '查看' + row.name + '的逐題票數');
+        button.onclick = () => openScoreDetails(row);
+        name.append(button);
+      } else name.textContent = row.name;
+      tr.append(name, scoreCell(row.beforePercent, row.beforeRight, row.beforeTotal),
+        scoreCell(row.afterPercent, row.afterRight, row.afterTotal));
+      return tr;
+    }));
+    people.dataset.revision = String(v.revision);
+  }
   show('class-score-back', !guest && (released || v.phase === 'sealed'));
   words('class-score-back', {sealed:'公布結果',before:'',after:'看結語',end:''}[v.phase]);
 }
@@ -908,11 +912,13 @@ if (!handsetMode) {
 function loadProblem(reason) {
   if (ready) return;
   console.error('Friend Lens startup', reason);
-  const message = /webgl|graphics api/i.test(String(reason))
-    ? '這個瀏覽器無法啟動 WebGL，請用 Chrome、Edge 或 Safari 開啟。'
-    : '遊戲載入失敗，請重新載入。';
+  let message = '遊戲載入失敗，請重新載入。';
+  if (/does not support WebAssembly/i.test(String(reason))) message = '這個瀏覽器不支援遊戲，請更新或換個瀏覽器開啟。';
+  else if (/webgl|graphics api/i.test(String(reason))) message = '瀏覽器無法啟動 WebGL。請開啟硬體加速，或換個瀏覽器再試。';
   show('loading', true); words('load-message', message); words('load-percent', '');
   show('load-progress', false); by('loading').classList.add('load-error');
+  for (const id of ['class-roster','lesson-guest','entry']) show(id, false);
+  by('load-retry').focus();
 }
 function showLoadProgress(value) {
   if (ready || by('loading').classList.contains('load-error')) return;
@@ -922,17 +928,20 @@ function showLoadProgress(value) {
   if (downloading) by('load-progress').value = value / .9;
   else by('load-progress').removeAttribute('value');
 }
-// A plain static host can serve the precompressed files without encoding headers.
-// Stream just these two Unity downloads through the browser's native gzip decoder.
-async function configureStaticDownloads(files) {
+// Some hosts apply HTTP compression to a .gz archive, others use Content-Encoding for the archive itself.
+async function isGzipArchive(response) {
+  if (!response.headers.has('Content-Encoding')) return true;
+  const peek = response.clone().body.getReader();
+  try {
+    let first;
+    do { first = await peek.read(); } while (!first.done && !first.value.length);
+    // Neither a WebAssembly module nor a Unity data file starts with the gzip signature byte.
+    return !first.done && first.value[0] === 0x1f;
+  } finally { peek.cancel().catch(() => {}); }
+}
+function configureStaticDownloads(files) {
   if (typeof DecompressionStream !== 'function') return;
   const nativeFetch = window.fetch;
-  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 1600);
-  try {
-    const probe = await nativeFetch(files.framework, {method:'HEAD', cache:'no-store', signal:abort.signal});
-    if (probe.headers.get('Content-Encoding')) return;
-  } catch { /* The regular asset URL is still a fallback if the sidecar is unavailable. */ }
-  finally { clearTimeout(timer); }
   const nativeAssets = new Map([
     [new URL(files.wasm, document.baseURI).href, {mime:'application/wasm', size:files.wasmBytes}],
     [new URL(files.content, document.baseURI).href, {mime:'application/octet-stream', size:files.contentBytes}]
@@ -941,21 +950,28 @@ async function configureStaticDownloads(files) {
     const url = new URL(request.url || request, document.baseURI).href;
     const asset = nativeAssets.get(url);
     if (!asset || (init?.method || request.method || 'GET') !== 'GET') return nativeFetch.call(window, request, init);
+    const regular = await nativeFetch.call(window, request, init);
+    if (regular.status === 206 || (regular.ok && regular.headers.has('Content-Encoding'))) return regular;
+    // Decide from this file's actual GET. Stop a large uncompressed transfer before fetching its archive.
+    if (regular.ok && regular.body) regular.body.cancel().catch(() => {});
     const sidecar = request instanceof Request ? new Request(url + '.gz', request) : url + '.gz';
     let packed;
     try { packed = await nativeFetch.call(window, sidecar, init); }
     catch (error) { if (error.name === 'AbortError') throw error; }
-    if (!packed?.ok || !packed.body || packed.headers.get('Content-Type')?.includes('text/html'))
-      return nativeFetch.call(window, request, init);
+    if (!packed?.ok || !packed.body || packed.headers.get('Content-Type')?.includes('text/html')) {
+      packed?.body?.cancel().catch(() => {});
+      return regular.ok ? nativeFetch.call(window, request, init) : regular;
+    }
     const headers = new Headers({'Content-Type':asset.mime});
     if (asset.size) headers.set('Content-Length', asset.size);
-    const body = packed.headers.get('Content-Encoding') === 'gzip' ? packed.body : packed.body.pipeThrough(new DecompressionStream('gzip'));
+    const body = await isGzipArchive(packed) ? packed.body.pipeThrough(new DecompressionStream('gzip')) : packed.body;
     return new Response(body, {headers});
   }
   window.fetch = fetchAsset;
   return () => { if (window.fetch === fetchAsset) window.fetch = nativeFetch; };
 }
 function bootUnity() {
+  if (typeof WebAssembly !== 'object') { loadProblem('Browser does not support WebAssembly'); return; }
   const files = by('lens-boot').dataset;
   const script = document.createElement('script');
   script.src = files.loader;
@@ -963,7 +979,7 @@ function bootUnity() {
   script.onload = async () => {
     let restoreFetch;
     try {
-      restoreFetch = await configureStaticDownloads(files);
+      restoreFetch = configureStaticDownloads(files);
       const instance = await window.createUnityInstance(by('unity-canvas'), {
         dataUrl:files.content, frameworkUrl:files.framework, codeUrl:files.wasm,
         streamingAssetsUrl:'StreamingAssets', companyName:'AThought', productName:'Friend Lens', productVersion:files.version,

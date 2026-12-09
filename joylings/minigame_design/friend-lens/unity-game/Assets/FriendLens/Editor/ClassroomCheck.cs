@@ -24,6 +24,7 @@ namespace FriendLens.Editor
             Check(active.students.Count == 4 && active.View().expected == 0 && active.View().name == "Darren", "名單不等於出席人數");
             CheckRosterChanges(bank);
             CheckPartialReview(bank);
+            CheckUnpublishedReview(bank);
             CheckAnonymousAudience(bank);
             CheckWeightedScores(bank);
             CheckPublishedVotes(bank);
@@ -151,6 +152,34 @@ namespace FriendLens.Editor
             Check(room.reviewIndex == 3 && room.View().number == 4, "已答過的有效姓名與題目不重考");
             for (int i = 0; i < 2; i++) { Go("reveal"); Go("next"); }
             Check(room.phase == "sealed", "補答完即可顯示成果");
+        }
+
+        static void CheckUnpublishedReview(QuestionBank bank)
+        {
+            var room = HostClassroom.Open(bank, "", new[] { "昕倫" });
+            bool Act(string op, int value = 0) => room.Act(bank,
+                new Intent { op = op, value = value, turn = room.turn, round = room.revision });
+            string guest = Guid.NewGuid().ToString("N");
+            room.SetAudience(new[] { guest });
+            Check(Act("start"), "準備三題舊課程");
+            for (int i = 0; i < 3; i++)
+                Check(Act("choose") && Act("reveal") && Act(i < 2 ? "next" : "roster"), "建立已答的第一輪題目");
+            Check(Act("review") && Act("reveal") && Act("next") && room.VoteAudience(guest, room.turn, 1),
+                "驗收第一題零票公布，第二題收到一張錯票但尚未公布");
+            string pending = room.View().question.text;
+            var obsolete = room.review[2];
+            room.students[obsolete.student].cards[obsolete.entry].question =
+                new Question { text = "已下架的題目", choices = new[] { "甲", "乙", "丙" } };
+            var old = Newtonsoft.Json.Linq.JObject.FromObject(room);
+            foreach (var card in old.SelectTokens("students[*].cards[*]").Cast<Newtonsoft.Json.Linq.JObject>())
+                card.Remove("reviewShown");
+            room = HostClassroom.Open(bank, old.ToString());
+            Check(room.phase == "play" && Act("roster") && Act("review") && room.review.Count == 2
+                && room.reviewIndex == 1 && room.View().question.text == pending && room.View().correct == -1,
+                "接回舊題庫時只跳過已公布的題目，台下離線也不會自動交卷");
+            Check(room.View(guest).choice == 1 && Act("reveal") && room.View().counts[1] == 1
+                && Act("next") && Act("publish") && room.View().scores.Single().afterTotal == 1,
+                "房主仍可公布待揭曉的錯票，收卷後只算一次");
         }
 
         static void CheckAnonymousAudience(QuestionBank bank)

@@ -124,6 +124,9 @@ namespace FriendLens
                     if (saved != null && saved.Valid())
                     {
                         if (saved.phase == "before") { saved.phase = "after"; saved.revision++; }
+                        // Older lessons stored completed review questions in the cursor, before cards had a reveal flag.
+                        foreach (var pair in saved.review.Take(saved.reviewIndex))
+                            saved.students[pair.student].cards[pair.entry].reviewShown = true;
                         saved.RestoreQuestions(bank);
                         // Old checkpoints recorded answers and votes but had no attendance field.
                         bool inFirstRound = saved.phase == "roster" || saved.phase == "play";
@@ -342,16 +345,9 @@ namespace FriendLens
             }
             // A host may move to review after choosing an answer but before revealing that last question.
             foreach (var pair in pairs) students[pair.student].cards[pair.entry].FreezeGuesses(pair.student, true);
-            int voters = Attendance;
-            bool AlreadyAnswered(RecallQuestion p)
-            {
-                var card = students[p.student].cards[p.entry];
-                if (card.reviewShown) return true;
-                return audienceSinceTurn < 0 ? card.after.Count == voters
-                    : card.audienceAfter.Count > 0 && onlineAudience.All(card.audienceAfter.ContainsKey);
-            }
-            review = pairs.OrderByDescending(AlreadyAnswered).ToList();
-            reviewIndex = review.TakeWhile(AlreadyAnswered).Count();
+            bool Published(RecallQuestion p) => students[p.student].cards[p.entry].reviewShown;
+            review = pairs.OrderByDescending(Published).ToList();
+            reviewIndex = review.TakeWhile(Published).Count();
             phase = reviewIndex == review.Count ? "sealed" : "review"; turn++;
             return true;
         }

@@ -67,7 +67,11 @@ const base = new URL(process.env.LENS_URL || 'http://127.0.0.1:18136/');
     }
     assert.equal(await guest.locator('#class-score-people button').count(),0);
     await host.setViewportSize({width:320,height:740});
-    await host.getByRole('button',{name:'查看昕倫的逐題票數'}).click();
+    const inspect = host.getByRole('button',{name:'查看昕倫的逐題票數'});
+    await inspect.focus();
+    await guest.reload(); await wait(guest,()=>window.lensModel?.handset?.phase==='after');
+    assert.ok(await inspect.evaluate(el=>document.activeElement===el),'台下重新連線時，保留成績表的焦點');
+    await inspect.press('Enter');
     const details=host.locator('#score-details-list li');
     assert.equal(await details.count(),3);
     for (let i=0;i<3;i++) {
@@ -78,6 +82,7 @@ const base = new URL(process.env.LENS_URL || 'http://127.0.0.1:18136/');
     }
     assert.ok(await host.locator('#score-details').evaluate(el=>el.scrollWidth<=el.clientWidth));
     await host.getByRole('button',{name:'關閉',exact:true}).click();
+    assert.ok(await inspect.evaluate(el=>document.activeElement===el),'關閉逐題票數後回到原同學');
     console.log('PASS 揭曉的錯票在換人、移除具名投票者、重整及驗收後仍計入，房主與台下結果一致。');
 
     const phone=await browser.newPage();
