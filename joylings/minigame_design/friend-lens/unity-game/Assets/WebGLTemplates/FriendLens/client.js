@@ -67,11 +67,14 @@ function restore(prior) {
   claim(ticket);
   send('Restore', read('localStorage', 'seat.' + ticket) || prior.raw);
 }
-function newerManagedLesson(next, previous) {
+function newerLesson(next, previous, includeAnswers = true) {
   if (!next || !previous || next === previous) return false;
   try {
     const incoming = JSON.parse(next), current = JSON.parse(previous);
-    return incoming.book === current.book && incoming.rosterVersion > (current.rosterVersion || 0);
+    if (!incoming.book || incoming.book !== current.book) return false;
+    const incomingRoster = incoming.rosterVersion || 0, currentRoster = current.rosterVersion || 0;
+    if (incomingRoster !== currentRoster) return incomingRoster > currentRoster;
+    return includeAnswers && incoming.revision > current.revision;
   } catch { return false; }
 }
 function discardSupersededData(checkpoint) {
@@ -81,7 +84,7 @@ function discardSupersededData(checkpoint) {
   write('localStorage', 'last-classroom', null);
 }
 let reopeningLesson = false;
-function reopenManagedLesson(checkpoint) {
+function reopenLesson(checkpoint) {
   if (reopeningLesson) return;
   reopeningLesson = true;
   discardSupersededData(checkpoint);
@@ -91,7 +94,7 @@ function reopenManagedLesson(checkpoint) {
 window.addEventListener('storage', event => {
   if (stageTicket && !stillOnStage()) return;
   if (handsetMode && !roleHome && !lessonGuest && event.key === prefix + 'last-lesson-v2'
-    && newerManagedLesson(event.newValue, read('sessionStorage', 'lesson-v2'))) reopenManagedLesson(event.newValue);
+    && newerLesson(event.newValue, read('sessionStorage', 'lesson-v2'), false)) reopenLesson(event.newValue);
   if (activeTicket && event.key === prefix + 'owner.' + activeTicket && read('localStorage', 'owner.' + activeTicket) !== instanceId)
     send('YieldSeat', activeTicket);
 });
@@ -106,9 +109,9 @@ window.lensStorage = {
       if (!stillOnStage()) return;
       const shared = read('localStorage', 'last-lesson-v2');
       const managed = read('localStorage', 'managed-lesson-v2');
-      if (newerManagedLesson(managed, json)) { reopenManagedLesson(managed); return; }
-      if (newerManagedLesson(shared, json)) { reopenManagedLesson(shared); return; }
-      if (newerManagedLesson(json, read('sessionStorage', key) || shared)) discardSupersededData(json);
+      if (newerLesson(managed, json)) { reopenLesson(managed); return; }
+      if (newerLesson(shared, json)) { reopenLesson(shared); return; }
+      if (newerLesson(json, read('sessionStorage', key) || shared, false)) discardSupersededData(json);
       // A tab still running an earlier build can overwrite its old storage key after a reset.
       if (course.rosterVersion > 0) write('localStorage', 'managed-lesson-v2', json);
       write('sessionStorage', key, json);
@@ -263,7 +266,16 @@ function classAct(op, value = 0, nick = '', student = -1) {
   if (!stillOnStage()) return;
   if (entryRoster) { editEntryRoster(op, value, nick); return; }
   const v = model?.handset;
-  if (v) send('Act', JSON.stringify({op, value, nick, student, round:v.revision, turn:v.turn}));
+  let checkpoint;
+  if (v && !model.audience) {
+    const shared = read('localStorage', 'last-lesson-v2'), tab = read('sessionStorage', 'lesson-v2');
+    if (newerLesson(shared, tab)) {
+      const confirmedEdit = op === 'reset-answers' || op === 'remove-student';
+      if (!confirmedEdit || newerLesson(shared, tab, false)) { reopenLesson(shared); return; }
+      checkpoint = shared;
+    }
+  }
+  if (v) send('Act', JSON.stringify({op, value, nick, student, round:v.revision, turn:v.turn, checkpoint}));
 }
 function addClassName() {
   const input = by('class-name'), name = input.value.trim();
@@ -397,7 +409,7 @@ by('review-removal').onclick = () => {
   const option = by('remove-student').selectedOptions[0];
   if (!option) return;
   removalTarget = {id:model.handset.names.indexOf(option.text), name:option.text};
-  words('removal-effects', removalTarget.id < 0 ? '會從可選的名字中移除。' : '這位同學的題目、答案和投票都會刪除。');
+  words('removal-effects', removalTarget.id < 0 ? '會從可選的名字中移除。' : '會刪除這位同學的題目和個人紀錄。其他同學已公布的票數會保留。');
   settingsPage('removal');
 };
 by('confirm-removal').onclick = () => {
@@ -458,8 +470,8 @@ function classCheckpoint() {
   }
   const tab = active('sessionStorage', 'lesson-v2'), shared = active('localStorage', 'last-lesson-v2');
   const managed = active('localStorage', 'managed-lesson-v2');
-  const latest = newerManagedLesson(shared, tab) ? shared : tab || shared;
-  if (newerManagedLesson(managed, latest)) { discardSupersededData(managed); return managed; }
+  const latest = newerLesson(shared, tab) ? shared : tab || shared;
+  if (newerLesson(managed, latest)) { discardSupersededData(managed); return managed; }
   if (latest && tab && latest !== tab) discardSupersededData(latest);
   return latest || managed || read('sessionStorage', 'classroom') || read('localStorage', 'last-classroom') || '';
 }
@@ -632,6 +644,22 @@ function scoreCell(percent, right, total) {
   }
   return cell;
 }
+function openScoreDetails(row) {
+  const tally = (right, total) => total ? '答對 ' + right + ' 票，答錯 ' + (total - right) + ' 票' : '尚無猜答';
+  words('score-details-title', row.name + '的逐題票數');
+  by('score-details-list').replaceChildren(...row.questions.map(q => {
+    const item = node('li');
+    item.append(node('h3', '', q.question), node('p', '', '答案　' + q.answer),
+      node('p', '', '課程前　' + tally(q.beforeRight, q.beforeTotal)),
+      node('p', '', '課程後　' + tally(q.afterRight, q.afterTotal)));
+    return item;
+  }));
+  by('score-details').showModal();
+}
+by('score-details').onclose = () => {
+  by('score-details-list').replaceChildren();
+  words('score-details-title', '');
+};
 function drawClassScore(v, guest) {
   const released = v.phase === 'after';
   const titles = { sealed:guest ? '等房主公布結果' : '全班考完了', before:'等房主公布結果',
@@ -641,7 +669,14 @@ function drawClassScore(v, guest) {
   show('ending-followup', v.phase === 'end');
   show('class-home', v.phase === 'end');
   if (released) by('class-score-people').replaceChildren(...v.scores.map(row => {
-    const tr = node('tr'), name = node('th','',row.name); name.scope = 'row';
+    const tr = node('tr'), name = node('th'); name.scope = 'row';
+    if (!guest && row.questions?.length) {
+      const button = node('button', 'under', row.name);
+      button.type = 'button'; button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-label', '查看' + row.name + '的逐題票數');
+      button.onclick = () => openScoreDetails(row);
+      name.append(button);
+    } else name.textContent = row.name;
     tr.append(name, scoreCell(row.beforePercent, row.beforeRight, row.beforeTotal),
       scoreCell(row.afterPercent, row.afterRight, row.afterTotal));
     return tr;
@@ -677,6 +712,7 @@ function drawGuestLobby(v, data) {
 function drawHandset(data) {
   if (!ready || data.status !== 'handset') return;
   const v = data.handset, guest = !!data.audience;
+  if (v?.phase !== 'after' && by('score-details').open) by('score-details').close();
   if (guest && finishedGuestRoom && !v) return;
   const ended = v?.phase === 'end';
   if (guest && ended && data.code && finishedGuestRoom !== data.code) {

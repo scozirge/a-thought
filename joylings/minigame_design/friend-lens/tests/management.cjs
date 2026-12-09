@@ -69,6 +69,7 @@ const checkpoint = 'friend-lens.v1.lesson-v2';
 
     const oldTab = await context.newPage(); await oldTab.goto(base); await waitPhase(oldTab,'roster');
     await oldTab.locator('#class-start').click(); await waitPhase(oldTab,'play');
+    const latestTurn = await oldTab.evaluate(()=>window.lensModel.handset.turn);
     await page.evaluate(() => {
       sessionStorage.setItem('friend-lens.v1.classroom','legacy');
       localStorage.setItem('friend-lens.v1.last-classroom','legacy');
@@ -79,7 +80,7 @@ const checkpoint = 'friend-lens.v1.lesson-v2';
     const clean = await saved();
     assert.deepEqual(clean.students.map(s => s.name),remaining);
     assert.ok(clean.students.every(s => s.completed === 0 && s.cards.length === 0));
-    assert.deepEqual(clean.review,[]); assert.equal(clean.reviewIndex,0); assert.ok(clean.turn > partial.turn);
+    assert.deepEqual(clean.review,[]); assert.equal(clean.reviewIndex,0); assert.ok(clean.turn > latestTurn);
     assert.deepEqual(await oldTab.evaluate(key => {
       const course = JSON.parse(sessionStorage.getItem(key)); delete course.connection; return course;
     },checkpoint),clean);

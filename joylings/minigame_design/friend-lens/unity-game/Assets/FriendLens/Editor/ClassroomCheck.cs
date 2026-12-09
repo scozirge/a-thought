@@ -26,6 +26,7 @@ namespace FriendLens.Editor
             CheckPartialReview(bank);
             CheckAnonymousAudience(bank);
             CheckWeightedScores(bank);
+            CheckPublishedVotes(bank);
             var room = HostClassroom.Open(bank, "");
             bool Act(string op, int value = 0, string name = null) => room.Act(bank,
                 new Intent { op = op, value = value, nick = name, round = room.revision, turn = room.turn });
@@ -210,6 +211,31 @@ namespace FriendLens.Editor
             var score = room.View(ticket).scores.Single();
             Check(score.beforeRight == 2 && score.beforeTotal == 3 && score.beforePercent == 67
                 && score.afterRight == 1 && score.afterTotal == 1 && score.afterPercent == 100, "用每輪所有有效猜答計算了解度");
+        }
+
+        static void CheckPublishedVotes(QuestionBank bank)
+        {
+            var room = HostClassroom.Open(bank, "", new[] { "小晴", "昕倫", "小安" });
+            bool Act(string op, int value = 0, string nick = null) => room.Act(bank,
+                new Intent { op = op, value = value, nick = nick, turn = room.turn, round = room.revision });
+            Check(Act("select", 1) && Act("start") && Act("choose", 2) && room.Vote(0, room.turn, 0)
+                && room.Vote(2, room.turn, 2) && Act("reveal") && room.View().counts[0] == 1, "課前揭曉一張錯票");
+            Check(Act("roster") && Act("review") && room.Vote(0, room.turn, 1) && room.Vote(2, room.turn, 2)
+                && Act("reveal") && room.View().counts[1] == 1, "驗收揭曉一張錯票");
+            var old = Newtonsoft.Json.Linq.JObject.FromObject(room);
+            foreach (var card in old.SelectTokens("students[*].cards[*]").Cast<Newtonsoft.Json.Linq.JObject>())
+            {
+                card.Remove("publishedBefore");
+                card.Remove("publishedAfter");
+            }
+            room = HostClassroom.Open(bank, old.ToString());
+            Check(Act("next") && Act("publish") && Act("remove-student", 0, "小晴"), "舊版已揭曉的課程接回後可調整名單");
+            room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
+            var row = room.View().scores.Single();
+            var detail = row.questions.Single();
+            Check(row.name == "昕倫" && row.beforeRight == 1 && row.beforeTotal == 2 && row.afterRight == 1 && row.afterTotal == 2
+                && detail.beforeTotal == 2 && detail.afterTotal == 2 && room.View("guest").scores.Single().questions == null,
+                "兩輪公布過的錯票都保留，逐題票數只在房主本機提供");
         }
 
         static void CheckPartialReview(QuestionBank bank)

@@ -18,7 +18,7 @@ namespace FriendLens
 
     [Serializable] public class Intent
     {
-        public string op, nick, code;
+        public string op, nick, code, checkpoint;
         public int value, round, student, turn;
     }
 
@@ -196,7 +196,17 @@ namespace FriendLens
             if (handset != null)
             {
                 if (input.op == "open-room") { OpenClassroomRoom(); return; }
-                if (handset.Act(bank, input)) ShowClassroom();
+                var lesson = handset;
+                if (!string.IsNullOrEmpty(input.checkpoint))
+                {
+                    if (input.round != handset.revision || (input.op != "reset-answers" && input.op != "remove-student")) return;
+                    lesson = handset.NewerProgress(bank, input.checkpoint);
+                    if (lesson == null) return;
+                    input.round = lesson.revision;
+                }
+                if (!lesson.Act(bank, input)) return;
+                if (lesson != handset) { handset = lesson; classroomWire?.SetHostRoom(lesson); }
+                ShowClassroom();
                 return;
             }
             if (classroomWire != null) { classroomWire.GuestAction(input); return; }

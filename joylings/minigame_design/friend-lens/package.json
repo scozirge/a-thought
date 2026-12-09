@@ -1,6 +1,6 @@
 {
   "name": "friend-lens",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "private": true,
   "scripts": {
     "setup:unity": "node scripts/setup.cjs",
@@ -12,6 +12,7 @@
     "test:management": "node tests/management.cjs",
     "test:partial-review": "node tests/partial-review.cjs",
     "test:idle": "node tests/idle-classroom.cjs",
-    "test:classroom": "node tests/classroom.cjs"
+    "test:classroom": "node tests/classroom.cjs",
+    "test:revealed-scores": "node tests/revealed-scores.cjs"
   }
 }

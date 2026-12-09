@@ -13,7 +13,7 @@ namespace FriendLens
     public sealed class ClassroomChannel
     {
         readonly PhotonRoom wire;
-        readonly HostClassroom room;
+        HostClassroom room;
         readonly QuestionBank bank;
         readonly Action changed;
         readonly Dictionary<PlayerRef,string> peers = new Dictionary<PlayerRef,string>();
@@ -48,6 +48,12 @@ namespace FriendLens
             wire.Joined = Joined;
             wire.Left = p => { if (peers.Remove(p)) { room.SetAudience(peers.Values); changed(); } };
             wire.Received = Receive;
+        }
+
+        public void SetHostRoom(HostClassroom latest)
+        {
+            room = latest;
+            room.SetAudience(peers.Values);
         }
 
         public void Host()

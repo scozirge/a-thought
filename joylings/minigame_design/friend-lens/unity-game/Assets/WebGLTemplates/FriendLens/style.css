@@ -166,6 +166,10 @@ dialog::backdrop { background: #18312990; }
 #class-ballot::backdrop { background: var(--page); }
 dialog p, dialog ol, #ballot-answers { margin: 12px 0; }
 dialog ol { padding-inline-start: 1.5em; }
+#score-details-list li { padding-block: 10px; border-bottom: 1px solid var(--line); }
+#score-details-list p { margin: 4px 0 0; }
+#score-details-list h3, #class-score-table .under { overflow-wrap: anywhere; }
+#class-score-table .under { text-align: start; padding-inline: 0; }
 #class-ballot label { margin-top: 12px; }
 #settings-entry { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 4px; }
 #open-settings { color: var(--muted); }

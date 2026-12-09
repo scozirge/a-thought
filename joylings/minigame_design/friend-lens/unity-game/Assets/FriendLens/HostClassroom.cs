@@ -13,9 +13,12 @@ namespace FriendLens
         public bool shown, reviewShown;
         public Dictionary<int, int> before = new Dictionary<int, int>(), after = new Dictionary<int, int>();
         public Dictionary<string, int> audienceBefore = new Dictionary<string, int>(), audienceAfter = new Dictionary<string, int>();
+        public int[] publishedBefore, publishedAfter;
 
         public int[] CountGuesses(int subject, bool firstRound)
         {
+            var published = firstRound ? publishedBefore : publishedAfter;
+            if (published != null && published.Length == question.choices.Length && published.All(n => n >= 0)) return published;
             var counts = new int[question.choices.Length];
             // Older lessons could record the subject guessing their own answer on the host phone.
             foreach (var ballot in firstRound ? before : after)
@@ -23,6 +26,13 @@ namespace FriendLens
             foreach (int choice in (firstRound ? audienceBefore : audienceAfter).Values)
                 counts[choice]++;
             return counts;
+        }
+
+        public void FreezeGuesses(int subject, bool firstRound)
+        {
+            var counts = CountGuesses(subject, firstRound);
+            if (firstRound) publishedBefore = counts;
+            else publishedAfter = counts;
         }
     }
 
@@ -35,11 +45,17 @@ namespace FriendLens
     }
 
     [Serializable] public sealed class RecallQuestion { public int student, entry; }
+    public sealed class QuestionScore
+    {
+        public string question, answer;
+        public int beforeRight, beforeTotal, afterRight, afterTotal;
+    }
     public sealed class Understanding
     {
         public string name;
         public int beforeRight, beforeTotal, beforePercent;
         public int afterRight, afterTotal, afterPercent = -1;
+        public QuestionScore[] questions;
     }
 
     public sealed class ClassroomView
@@ -77,6 +93,15 @@ namespace FriendLens
             return room;
         }
 
+        // Apply a confirmed roster edit to the latest votes when another local tab advanced this lesson.
+        public HostClassroom NewerProgress(QuestionBank bank, string checkpoint)
+        {
+            var latest = Open(bank, checkpoint, presetNames, true);
+            if (latest.book != book || latest.rosterVersion != rosterVersion || latest.revision <= revision) return null;
+            latest.connection = connection ?? latest.connection;
+            return latest;
+        }
+
         bool AddPresets()
         {
             // Append to existing seats: ballots and connected computers refer to their numeric IDs.
@@ -101,11 +126,20 @@ namespace FriendLens
                         if (saved.phase == "before") { saved.phase = "after"; saved.revision++; }
                         saved.RestoreQuestions(bank);
                         // Old checkpoints recorded answers and votes but had no attendance field.
-                        foreach (var student in saved.students)
+                        bool inFirstRound = saved.phase == "roster" || saved.phase == "play";
+                        for (int id = 0; id < saved.students.Count; id++)
                         {
+                            var student = saved.students[id];
                             if (student.cards.Any(c => c.answer >= 0)) student.attended = true;
                             foreach (var card in student.cards)
-                                foreach (int id in card.before.Keys.Concat(card.after.Keys)) saved.students[id].attended = true;
+                            {
+                                foreach (int voter in card.before.Keys.Concat(card.after.Keys)) saved.students[voter].attended = true;
+                                // Recover announced totals from older checkpoints before any roster edits.
+                                if (card.shown || (!inFirstRound && card.answer >= 0)) card.FreezeGuesses(id, true);
+                                else card.publishedBefore = null;
+                                if (card.reviewShown) card.FreezeGuesses(id, false);
+                                else card.publishedAfter = null;
+                            }
                         }
                         return saved;
                     }
@@ -306,6 +340,8 @@ namespace FriendLens
                 foreach (var deck in wave) pairs.Add(deck.Dequeue());
                 decks.RemoveAll(deck => deck.Count == 0);
             }
+            // A host may move to review after choosing an answer but before revealing that last question.
+            foreach (var pair in pairs) students[pair.student].cards[pair.entry].FreezeGuesses(pair.student, true);
             int voters = Attendance;
             bool AlreadyAnswered(RecallQuestion p)
             {
@@ -366,7 +402,11 @@ namespace FriendLens
                     var card = Current;
                     if (input.op == "choose" && !card.shown && card.question.HasChoice(input.value))
                     { card.answer = input.value; students[selected].attended = true; }
-                    else if (input.op == "reveal" && !card.shown && card.answer >= 0) card.shown = true;
+                    else if (input.op == "reveal" && !card.shown && card.answer >= 0)
+                    {
+                        card.FreezeGuesses(Target, true);
+                        card.shown = true;
+                    }
                     else if (input.op == "roster" || (input.op == "next" && card.shown))
                     {
                         if (card.shown) students[selected].completed++;
@@ -388,6 +428,7 @@ namespace FriendLens
                     if (input.op == "reveal")
                     {
                         if (Revealed) return false;
+                        Current.FreezeGuesses(Target, false);
                         Current.reviewShown = true;
                         break;
                     }
@@ -405,21 +446,29 @@ namespace FriendLens
 
         static int Rate(int right, int total) => total == 0 ? -1 : (100 * right + total / 2) / total;
 
-        Understanding[] Scores()
+        Understanding[] Scores(bool includeQuestions)
         {
             return students.Select((s, id) => {
                 var row = new Understanding { name = s.name };
+                var questions = includeQuestions ? new List<QuestionScore>() : null;
                 foreach (var c in s.cards.Where(c => c.answer >= 0))
                 {
                     var before = c.CountGuesses(id, true);
                     var after = c.CountGuesses(id, false);
-                    row.beforeRight += before[c.answer];
-                    row.beforeTotal += before.Sum();
-                    row.afterRight += after[c.answer];
-                    row.afterTotal += after.Sum();
+                    int beforeRight = before[c.answer], beforeTotal = before.Sum();
+                    int afterRight = after[c.answer], afterTotal = after.Sum();
+                    row.beforeRight += beforeRight;
+                    row.beforeTotal += beforeTotal;
+                    row.afterRight += afterRight;
+                    row.afterTotal += afterTotal;
+                    questions?.Add(new QuestionScore {
+                        question = c.question.TitleFor(s.name), answer = c.question.choices[c.answer],
+                        beforeRight = beforeRight, beforeTotal = beforeTotal, afterRight = afterRight, afterTotal = afterTotal
+                    });
                 }
                 row.beforePercent = Rate(row.beforeRight, row.beforeTotal);
                 row.afterPercent = Rate(row.afterRight, row.afterTotal);
+                row.questions = questions?.ToArray();
                 return row;
             }).Where((row, id) => students[id].cards.Any(c => c.answer >= 0)).ToArray();
         }
@@ -431,7 +480,7 @@ namespace FriendLens
                 anonymous = !host, people = students.Count };
             if (host) v.names = students.Select(s => s.name).ToArray();
             if (host) v.removedPresets = removedPresets.ToArray();
-            if (phase == "after") { v.scores = Scores(); return v; }
+            if (phase == "after") { v.scores = Scores(host); return v; }
             if (phase == "sealed" || phase == "end") return v;
             if (phase == "roster")
             {
@@ -450,7 +499,7 @@ namespace FriendLens
             v.received = counts.Sum();
             v.expected = audienceSinceTurn >= 0
                 ? v.received + onlineAudience.Count(ticket => AudienceChoice(ticket) < 0)
-                : Attendance - (students[v.target].attended ? 1 : 0);
+                : Math.Max(v.received, Attendance - (students[v.target].attended ? 1 : 0));
             v.choice = host ? (first ? c.answer : -1) : AudienceChoice(audienceTicket);
             bool open = !Revealed;
             v.canVote = !host && open && v.choice < 0;
