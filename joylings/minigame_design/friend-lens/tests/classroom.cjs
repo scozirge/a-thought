@@ -79,11 +79,14 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     assert.equal(await other.page.locator('#class-back').isVisible(),false);
     assert.equal(await resumed.evaluate(()=>window.lensModel.handset.choice),0);
     await resumed.locator('#handset-next').click(); await wait(late,()=>window.lensModel.handset.correct===0);
-    await resumed.locator('#class-back').click(); await resumed.locator('#class-review').click();
+    await resumed.locator('#class-back').click(); await resumed.locator('#class-review').click(); await resumed.locator('#yes').click();
     await phase(late,'review');
     await resumed.waitForFunction(()=>window.lensModel.handset.expected===1 && !window.lensModel.handset.soloReview);
-    assert.equal(await resumed.locator('#handset-next').isDisabled(),true);
-    await vote(late,0); await resumed.locator('#handset-next').click(); await phase(late,'sealed');
+    assert.ok(await resumed.getByRole('button',{name:'公布結果'}).isEnabled());
+    await vote(late,0);
+    await resumed.waitForFunction(()=>window.lensModel.handset.received===1);
+    await resumed.locator('#handset-next').click(); await wait(late,()=>window.lensModel.handset.correct===0);
+    await resumed.locator('#handset-next').click(); await phase(late,'sealed');
     await late.ctx.close();
     await other.ctx.close();
     console.log('PASS 台下從清單進房等待，途中用邀請加入能直接答當題；只有一台匿名觀眾也能驗收。房主換分頁仍保留原題。');
@@ -151,6 +154,10 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
           await voter.page.reload({waitUntil:'domcontentloaded'});
         }
         await wait(host,()=>window.lensModel.handset.received===1);
+        await wait(voter,()=>window.lensModel.handset.choice>=0);
+        assert.equal(await voter.page.locator('#class-feedback').innerText(),'等待 '+v.name+' 公布答案');
+        assert.equal(await voter.page.locator('#answers').isVisible(),false);
+        assert.equal(await voter.page.locator('#round-meta').isVisible(),false);
         if(id===1 && n===1) {
           await host.page.reload({waitUntil:'domcontentloaded'});await turn(host,v.turn);
           await Promise.all(pcs.map(p=>turn(p,v.turn)));
@@ -192,7 +199,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
         } else await click(host,'handset-next');
       }
     }
-    await click(host,'class-review');
+    await click(host,'class-review'); await click(host,'yes');
     const pairs=new Set();
     for(let n=0;n<10;n++) {
       const v=(await snap(host)).handset;await Promise.all(pcs.map(p=>turn(p,v.turn)));
@@ -207,17 +214,25 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
         await vote(pcs[p],right?correct:(correct+1)%v.question.choices.length);
       }
       await wait(host,()=>window.lensModel.handset.received===2);await click(host,'handset-next');
+      await wait(pc0,c=>window.lensModel.handset.correct===c,correct);
+      const published=(await snap(pc0)).handset; await checkPie(pc0.page,published,published.name);
+      if (n===0) {
+        await host.page.reload({waitUntil:'domcontentloaded'}); await turn(host,v.turn);
+        await checkPie(host.page,(await snap(host)).handset,v.name);
+      }
+      await click(host,'handset-next');
     }
     for(const d of devices) {await phase(d,'sealed');assert.equal((await snap(d)).handset.scores,null);}
     for(const p of pcs) assert.ok(!(await p.page.locator('#class-score-back').isVisible()));
     await click(host,'class-score-back');
-    for(const d of devices) {await phase(d,'before');const s=(await snap(d)).handset.scores;assert.deepEqual(s.map(x=>x.beforePercent),[0,100]);assert.ok(s.every(x=>x.afterPercent===-1 && x.beforeTotal===10));}
-    await click(host,'class-score-back');
-    for(const d of devices) {await phase(d,'after');const s=(await snap(d)).handset.scores;assert.deepEqual(s.map(x=>x.afterPercent),[50,0]); assert.ok(s.every(x=>x.afterTotal===10));}
+    for(const d of devices) {
+      await phase(d,'after'); const s=(await snap(d)).handset.scores;
+      assert.deepEqual(s.map(x=>[x.beforePercent,x.afterPercent]),[[0,50],[100,0]]);
+      assert.ok(s.every(x=>x.beforeTotal===10 && x.afterTotal===10));
+      assert.deepEqual(await d.page.locator('#class-score-people td').allTextContents(),['0%','50%','100%','0%']);
+    }
     await pc0.page.screenshot({path:path.join(out,'audience-results.png')});
-    await click(host,'class-score-back');
-    for(const d of devices) {await phase(d,'end');assert.equal(await d.page.locator('#class-score-title').innerText(),ending);assert.ok(d.sockets>0);assert.deepEqual(d.errors,[]);}
-    console.log('PASS 一支房主手機＋兩台 Photon 電腦，兩輪逐人投票、刷新補票與回房、試題保密、全班同步公布課前課後百分比與結語。');
+    console.log('PASS 一支房主手機＋兩台 Photon 電腦，兩輪投票、刷新補票與回房，全班同步公布課前課後百分比。');
     for (const pc of pcs) assert.equal(await pc.page.locator('#open-settings').isVisible(),false);
     async function resetLesson() {
       await click(host,'open-settings'); await click(host,'advanced-settings'); await click(host,'open-reset');
@@ -249,6 +264,61 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     assert.equal((await snap(host)).handset.name,'小晴');
     for(const pc of pcs) { await phase(pc,'play'); assert.equal((await snap(pc)).handset.canVote,true); }
     console.log('PASS 重置、移除台上學生、換人後，兩台匿名觀眾都能繼續猜答。');
+    for (const section of ['play','review']) {
+      for (const guesses of [[],[0],[0,1]]) {
+        const v=(await snap(host)).handset;
+        await Promise.all(pcs.map(p=>turn(p,v.turn)));
+        assert.equal(v.phase,section);
+        if (section==='play') await host.page.locator('#answers button').first().click();
+        assert.ok(await host.page.locator('#handset-next').isEnabled());
+        for (const [i,guess] of guesses.entries()) await vote(pcs[i],guess);
+        await wait(host,n=>window.lensModel.handset.received===n,guesses.length);
+        if (guesses.length===1) {
+          await pc1.page.evaluate(()=>{window.holdClassVote=true;}); await vote(pc1,1);
+          await wait(pc1,()=>window.lensModel.pending);
+        }
+        await click(host,'handset-next');
+        for (const d of devices) {
+          await wait(d,()=>window.lensModel.handset.correct===0);
+          const result=(await snap(d)).handset;
+          assert.equal(result.received,guesses.length);
+          await checkPie(d.page,result,v.name);
+        }
+        if (guesses.length===1) {
+          await pc1.page.evaluate(()=>{window.holdClassVote=false;});
+          assert.equal((await snap(pc1)).pending,false);
+        }
+        if (section==='play' && guesses.length===2) {
+          await click(host,'class-back'); await click(host,'class-review'); await click(host,'yes');
+        } else await click(host,'handset-next');
+      }
+    }
+    await phase(host,'sealed'); await click(host,'class-score-back');
+    await phase(pc1,'after');
+    assert.deepEqual(await pc1.page.locator('#class-score-people tr').allTextContents(),['小晴67%67%']);
+    console.log('PASS 兩輪均可零票或提前公布，過半、平手與逾時的票正確處理，課前課後並排。');
+    await click(host,'class-score-back');
+    for (const d of devices) {
+      await phase(d,'end'); assert.equal(await d.page.locator('#class-score-title').innerText(),ending);
+      assert.ok(d.sockets>0); assert.deepEqual(d.errors,[]);
+    }
+    await click(pc0,'class-home'); await pc0.page.locator('#role-host').waitFor();
+    assert.equal(await host.page.locator('#class-home').isVisible(),true);
+    assert.equal(await pc1.page.locator('#class-home').isVisible(),true);
+    await click(host,'class-home'); await host.page.locator('#role-audience').waitFor();
+    await pc1.page.reload({waitUntil:'domcontentloaded'});
+    await pc1.page.locator('#class-home').waitFor();
+    assert.equal(await pc1.page.locator('#class-score-title').innerText(),ending);
+    await click(host,'role-host'); await phase(host,'roster');
+    await wait(host,()=>window.lensModel.linkState==='online');
+    const newClass=await snap(host);
+    assert.notEqual(newClass.code,code); assert.equal(newClass.handset.total,0);
+    assert.deepEqual(newClass.handset.names,[...classNames,'小晴']);
+    assert.equal(await host.page.locator('#class-title').innerText(),'誰上台？');
+    assert.ok(await host.page.locator('#class-review').isDisabled());
+    await click(pc1,'class-home'); await pc1.page.locator('#role-host').waitFor();
+    assert.deepEqual(await pc1.page.getByRole('button').allTextContents(),['我要上台','我在台下']);
+    console.log('PASS 台下可以先離開，房主結束後台下重整仍可讀結語；各自回首頁，新房已清空作答並保留學生名單。');
   } catch(e) {
     for(const d of devices) {try { const m=await snap(d); console.error('Device status',m?.linkState,m?.notice,m?.handset?.phase,m?.handset?.turn,m?.handset?.received,d.errors); } catch{} }
     throw e;

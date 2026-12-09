@@ -16,6 +16,7 @@ const presetNames = Array.from(by('class-student').options, option => option.tex
 let mode = /^\d{6}$/.test(invited) ? 'join' : 'create';
 let ready = false, model, draft = -1, roundKey = '', seatKey = '', confirmAction, toastTimer, wakeLock, waking = false;
 let entryRoster, firstGuestCode = query.get('class') || '', rememberGuestRoom = '';
+let finishedGuestRoom = '', returningHome = false;
 
 function toast(message) {
   words('toast', message); show('toast', true);
@@ -96,9 +97,11 @@ window.addEventListener('storage', event => {
 });
 window.lensStorage = {
   save(key, json) {
+    if (returningHome) return;
     if (key === 'lesson-v2') {
       if (reopeningLesson) return;
       const course = JSON.parse(json);
+      if (read('localStorage', 'finished-lesson.' + course.book)) return;
       claimStage(course.connection);
       if (!stillOnStage()) return;
       const shared = read('localStorage', 'last-lesson-v2');
@@ -332,11 +335,37 @@ by('class-start').onclick = () => {
   } else addClassName();
   classAct('start');
 };
-by('class-review').onclick = () => classAct('review');
+by('class-review').onclick = () => {
+  ask('開始驗收？', '共 ' + by('class-quota').textContent, '開始驗收', () => {
+    if (!by('class-roster').hidden && !by('class-review').disabled) classAct('review');
+  });
+};
 by('class-back').onclick = () => classAct('roster');
 by('class-score-back').onclick = () => {
-  const op = {sealed:'publish',before:'after',after:'finish'}[model.handset.phase];
+  const op = {sealed:'publish',after:'finish'}[model.handset.phase];
   if (op) classAct(op);
+};
+by('class-home').onclick = () => {
+  if (returningHome || (!finishedGuestRoom && model?.handset?.phase !== 'end')) return;
+  if (lessonGuest) {
+    const code = finishedGuestRoom || model.code;
+    write('sessionStorage', 'finished-guest-room', null);
+    window.lensStorage.save('guest-v2.' + code, '');
+  } else {
+    if (!stillOnStage()) return;
+    const course = JSON.parse(classCheckpoint());
+    if (course.phase !== 'end') return;
+    write('localStorage', 'finished-lesson.' + course.book, '1');
+    write('localStorage', 'custom-names', JSON.stringify(course.students.map(s => s.name).filter(name => !presetNames.includes(name))));
+    for (const [area, key] of [['sessionStorage','lesson-v2'], ['localStorage','last-lesson-v2'], ['localStorage','managed-lesson-v2']]) {
+      if (JSON.parse(read(area,key) || 'null')?.book === course.book) write(area,key,null);
+    }
+    write('sessionStorage', 'entry-draft', null);
+    write('sessionStorage', 'classroom', null);
+    write('localStorage', 'last-classroom', null);
+  }
+  returningHome = true;
+  location.replace(location.pathname);
 };
 const settings = by('lesson-settings');
 let removalTarget;
@@ -397,8 +426,9 @@ let classDraft = -1, localDraft = -1, localTurn = -1;
 by('handset-next').onclick = () => {
   const v = model.handset;
   if (model.audience) { if (classDraft >= 0) classAct('ballot', classDraft); }
-  else if (v.soloReview) classAct('solo-next', classDraft);
-  else classAct(v.phase === 'play' && v.correct < 0 ? 'reveal' : 'next');
+  else if (v.correct >= 0) classAct('next');
+  else if (v.soloReview && classDraft >= 0) classAct('solo-reveal', classDraft);
+  else classAct('reveal');
 };
 
 function missingPresets(names, removed = []) {
@@ -415,19 +445,28 @@ function drawClassRoster(v) {
   if (names.length) selectNames(picker, names.map((_,i) => i), names, selected);
   else picker.replaceChildren(new Option('請先新增名字', '-1'));
   picker.disabled = !names.length;
-  show('class-count', v.subjects > 0);
-  words('class-count', '第一輪已有 ' + v.subjects + ' 人作答');
+  words('class-title', v.total > 0 ? '換誰上台？' : '誰上台？');
   classStartButton(v);
   by('class-review').disabled = !v.canReview;
   words('class-quota', v.total + ' 題');
 }
 function classCheckpoint() {
-  const tab = read('sessionStorage', 'lesson-v2'), shared = read('localStorage', 'last-lesson-v2');
-  const managed = read('localStorage', 'managed-lesson-v2');
+  function active(area, key) {
+    const raw = read(area, key);
+    if (!raw) return null;
+    try { return read('localStorage', 'finished-lesson.' + JSON.parse(raw).book) ? null : raw; }
+    catch { return null; }
+  }
+  const tab = active('sessionStorage', 'lesson-v2'), shared = active('localStorage', 'last-lesson-v2');
+  const managed = active('localStorage', 'managed-lesson-v2');
   const latest = newerManagedLesson(shared, tab) ? shared : tab || shared;
   if (newerManagedLesson(managed, latest)) { discardSupersededData(managed); return managed; }
   if (latest && tab && latest !== tab) discardSupersededData(latest);
   return latest || managed || read('sessionStorage', 'classroom') || read('localStorage', 'last-classroom') || '';
+}
+function nextRosterNames() {
+  try { return presetNames.concat(JSON.parse(read('localStorage', 'custom-names') || '[]').filter(n => typeof n === 'string')); }
+  catch { return presetNames; }
 }
 function openHandset() {
   let checkpoint = classCheckpoint();
@@ -440,7 +479,7 @@ function openHandset() {
           (latest.rosterVersion || 0) >= (prior.rosterVersion || 0) && latest.revision > prior.revision) checkpoint = raw;
     }
   } catch {}
-  if (stillOnStage()) send('OpenHandset', JSON.stringify({checkpoint, presets:presetNames, practice:soloMode, openRoom:!soloMode}));
+  if (stillOnStage()) send('OpenHandset', JSON.stringify({checkpoint, presets:checkpoint ? presetNames : nextRosterNames(), practice:soloMode, openRoom:!soloMode}));
 }
 // Until Unity is ready the form keeps only roster edits and the requested button.
 // Saved games, questions, votes and the actual start still go through FriendTable.
@@ -458,7 +497,8 @@ function prepareEntry() {
   const previous = saved?.students || [];
   const students = previous.slice();
   if (!soloMode && !saved?.rosterVersion && students.every(s => Array.isArray(s.cards) && !s.cards.length)) {
-    for (const name of missingPresets(students.map(s => s.name))) students.push({name, completed:0});
+    const added = saved ? missingPresets(students.map(s => s.name)) : nextRosterNames();
+    for (const name of added) students.push({name, completed:0});
   }
   try { edits = JSON.parse(read('sessionStorage', 'entry-draft') || 'null'); } catch {}
   if (edits?.base !== base || !Array.isArray(edits?.added) || edits.added.some(name => typeof name !== 'string')
@@ -484,7 +524,7 @@ function drawEntryRoster() {
   const completed = students[edits.selected]?.completed || 0;
   const answered = students.map(s => (s.cards || []).filter(c => Number.isInteger(c.answer) && c.answer >= 0).length);
   const total = answered.reduce((sum, count) => sum + count, 0);
-  drawClassRoster({names, removedPresets:entryRoster.removedPresets, selected:edits.selected, completed, subjects:answered.filter(n => n > 0).length,
+  drawClassRoster({names, removedPresets:entryRoster.removedPresets, selected:edits.selected, completed,
     people:names.length, total, canStart:completed < 5, canReview:total > 0});
   if (edits.launch) {
     for (const id of ['class-start','class-review','class-add','class-name','class-student','lesson-room']) by(id).disabled = true;
@@ -546,7 +586,8 @@ function syncBallotDialog(v) {
   selectNames(by('ballot-student'), v.waiting, v.names, current); renderLocalChoices();
 }
 function drawClassQuestion(v, key, data) {
-  const guest = !!data.audience, first = v.phase === 'play', revealed = first && v.correct >= 0;
+  const guest = !!data.audience, first = v.phase === 'play', revealed = v.correct >= 0;
+  const waiting = guest && !revealed && v.choice >= 0;
   const solo = !guest && v.soloReview;
   if (key !== roundKey) {
     classDraft = -1;
@@ -560,46 +601,49 @@ function drawClassQuestion(v, key, data) {
   }
   const choice = (guest || solo) && v.choice < 0 ? classDraft : v.choice;
   const guestMayPick = v.canVote && data.linkState === 'online' && !data.pending;
-  show('answers', !revealed);
+  show('round-meta', !waiting && !revealed);
+  show('question', !waiting);
+  show('answers', !waiting && !revealed);
   Array.from(by('answers').children).forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === choice));
     button.disabled = guest ? !guestMayPick : !solo && (!first || revealed);
   });
   renderResults(revealed ? v : null, v.name);
-  const note = guest && !revealed && v.choice >= 0 ? '已送出' : '';
-  show('class-feedback', !!note); words('class-feedback', note);
-  show('class-votes', !solo && !revealed && (v.expected > 0 || (!guest && !!v.waiting?.length)));
+  show('class-feedback', waiting);
+  words('class-feedback', waiting ? '等待 ' + v.name + ' 公布答案' : '');
+  show('class-votes', !waiting && !solo && !revealed && (v.expected > 0 || (!guest && !!v.waiting?.length)));
   show('class-tally', v.expected > 0);
   words('class-tally', (first ? '台下已答 ' : '全班已答 ') + v.received + ' / ' + v.expected);
   show('class-local', !guest && !solo && !!v.waiting?.length);
   show('class-back', !guest && first);
   const submit = !guest || (v.canVote && !revealed);
   show('handset-next', submit);
-  by('handset-next').disabled = guest ? !guestMayPick || classDraft < 0 : solo ? classDraft < 0 : !v.canAdvance;
-  const nextLabel = first && !revealed ? '一起揭曉' : !first && v.number === v.total ? '收卷' : '下一題';
+  by('handset-next').disabled = guest ? !guestMayPick || classDraft < 0 : !v.canAdvance;
+  let nextLabel = first ? '一起揭曉' : '公布結果';
+  if (revealed) nextLabel = !first && v.number === v.total ? '收卷' : '下一題';
   words('class-next-label', guest ? '送出答案' : nextLabel);
 }
 const ending = '除了讓別人認識自己很重要以外，去了解別人也非常重要。';
-function scoreCell(right, total, percent) {
+function scoreCell(percent) {
   const cell = node('td');
-  if (percent < 0) cell.textContent = '尚無猜答';
-  else { cell.append(node('strong','', percent + '%'), node('small','', right + ' / ' + total)); }
+  cell.textContent = percent < 0 ? '尚無猜答' : percent + '%';
   return cell;
 }
 function drawClassScore(v, guest) {
-  const released = v.phase === 'before' || v.phase === 'after', after = v.phase === 'after';
-  const titles = { sealed:guest ? '等房主顯示結果' : '全班考完了', before:'剛開始同學對你的了解度',
-    after:'課程之後，同學對你的了解度', end:ending };
+  const released = v.phase === 'after';
+  const titles = { sealed:guest ? '等房主公布結果' : '全班考完了', before:'等房主公布結果',
+    after:'同學對你的了解度', end:ending };
   words('class-score-title', titles[v.phase]);
-  show('class-score-table', released); show('score-after-head', after); by('class-score').classList.toggle('ending', v.phase === 'end');
+  show('class-score-table', released); by('class-score').classList.toggle('ending', v.phase === 'end');
+  show('ending-followup', v.phase === 'end');
+  show('class-home', v.phase === 'end');
   if (released) by('class-score-people').replaceChildren(...v.scores.map(row => {
     const tr = node('tr'), name = node('th','',row.name); name.scope = 'row';
-    tr.append(name, scoreCell(row.beforeRight,row.beforeTotal,row.beforePercent));
-    if (after) tr.append(scoreCell(row.afterRight,row.afterTotal,row.afterPercent));
+    tr.append(name, scoreCell(row.beforePercent), scoreCell(row.afterPercent));
     return tr;
   }));
-  show('class-score-back', !guest && v.phase !== 'end');
-  words('class-score-back', {sealed:'顯示結果',before:'看課程之後',after:'下一頁',end:''}[v.phase]);
+  show('class-score-back', !guest && (released || v.phase === 'sealed'));
+  words('class-score-back', {sealed:'公布結果',before:'',after:'看結語',end:''}[v.phase]);
 }
 function drawGuestLobby(v, data) {
   const busy = ['connecting','retrying'].includes(data.linkState);
@@ -629,22 +673,31 @@ function drawGuestLobby(v, data) {
 function drawHandset(data) {
   if (!ready || data.status !== 'handset') return;
   const v = data.handset, guest = !!data.audience;
+  if (guest && finishedGuestRoom && !v) return;
+  const ended = v?.phase === 'end';
+  if (guest && ended && data.code && finishedGuestRoom !== data.code) {
+    finishedGuestRoom = data.code;
+    write('sessionStorage', 'finished-guest-room', data.code);
+  } else if (guest && finishedGuestRoom && !ended) {
+    finishedGuestRoom = '';
+    write('sessionStorage', 'finished-guest-room', null);
+  }
   show('loading', false);
   const playing = v?.phase === 'play' || v?.phase === 'review';
-  const canManage = !guest && !!v && !playing;
+  const canManage = !guest && !!v && !playing && !ended;
   show('settings-entry', canManage);
   if (!canManage && settings.open) settings.close();
   const result = ['sealed','before','after','end'].includes(v?.phase);
   const guestLobby = guest && !playing && !result;
   show('class-roster', !guest && v?.phase === 'roster'); show('class-score', result);
   show('lesson-guest', guestLobby); show('round', playing);
-  show('lesson-room', !guest && !soloMode && !!v);
+  show('lesson-room', !guest && !soloMode && !!v && !ended);
   const opening = data.linkState === 'connecting' || data.linkState === 'retrying';
   by('lesson-room').disabled = opening;
   words('lesson-room', opening ? (data.linkState === 'retrying' ? '接回房間中…' : '開房中…') : data.code ? '房號 ' + data.code : '重新開房');
-  const notice = data.notice || (data.pending ? '送出中…' : '');
+  const notice = ended ? '' : data.notice || (data.pending ? '送出中…' : '');
   words('notice', notice); show('notice', !!notice);
-  show('class-reconnect', data.linkState === 'retrying');
+  show('class-reconnect', !ended && data.linkState === 'retrying');
   show('change-room', guest);
   if (data.code) keepAwake();
   if (!playing) { renderResults(null); show('class-back', false); show('class-votes', false); show('handset-next', false); }
@@ -661,53 +714,57 @@ function drawHandset(data) {
   else if (v) drawClassRoster(v);
   if (v) syncBallotDialog(v);
   if (key !== roundKey && roundKey !== '') {
-    const focus = by(playing ? 'question' : result ? 'class-score-title' : guest ? 'guest-heading' : 'class-title');
-    focus.focus({preventScroll:true}); (playing ? by('round-no') : focus).scrollIntoView({block:'nearest'});
+    let focus = by(result ? 'class-score-title' : guest ? 'guest-heading' : 'class-title');
+    if (playing) {
+      focus = by('question');
+      if (!by('class-feedback').hidden) focus = by('class-feedback');
+      else if (!by('results').hidden) focus = by('reveal-answer');
+    }
+    focus.focus({preventScroll:true});
+    (playing && !by('round-meta').hidden ? by('round-no') : focus).scrollIntoView({block:'nearest'});
   }
   roundKey = key;
 }
 function renderResults(v, name) {
   const panel = by('results'), pie = by('vote-pie'), legend = by('vote-legend');
+  by('round').classList.toggle('revealed', !!v);
   if (!v) {
     if (!panel.hidden) {
       panel.hidden = true;
-      words('answer-owner', ''); words('answer-value', ''); words('answer-rate', ''); words('total', '');
-      pie.style.removeProperty('background-image'); pie.replaceChildren(); legend.replaceChildren();
+      words('answer-value', ''); words('answer-rate', ''); words('reveal-message', '');
+      by('reveal-message').classList.remove('celebrate');
+      pie.style.removeProperty('background-image'); legend.replaceChildren();
     }
     return;
   }
   const opening = panel.hidden;
-  words('answer-owner', name + ' 的答案');
   words('answer-value', v.question.choices[v.correct]);
   const total = v.counts.reduce((sum, count) => sum + count, 0);
-  words('answer-rate', total ? accuracyFormat.format(v.counts[v.correct] / total) : '尚無猜答');
-  words('total', total ? '共 ' + total + ' 票' : '沒有台下投票');
-  const stops = [], sliceLabels = [];
+  const right = v.counts[v.correct], majority = right > total - right;
+  show('rate-label', total > 0);
+  words('answer-rate', total ? accuracyFormat.format(right / total) : '尚無猜答');
+  let message = majority ? '太好了！很多人了解' + name : '可惜！大家要多了解身邊的朋友喔！';
+  if (v.phase === 'review') {
+    message = majority ? '太好了！了解朋友，還能好好相處才是好朋友！' : '可惜！大家要再多多認識' + name;
+  }
+  words('reveal-message', message);
+  by('reveal-message').classList.toggle('celebrate', majority);
+  show('distribution', total > 0);
+  const stops = [], rows = [];
   let votesBefore = 0;
-  const rows = v.question.choices.map((label, i) => {
-    const count = v.counts[i], percent = v.percents[i] + '%';
+  v.question.choices.forEach((label, i) => {
+    const count = v.counts[i];
+    if (!count) return;
     const color = namedColors.get(label) || pieColors[i % pieColors.length];
+    const start = 100 * votesBefore / total;
+    votesBefore += count;
+    stops.push(color + ' ' + start + '%', color + ' ' + (100 * votesBefore / total) + '%');
     const row = node('li');
     row.style.setProperty('--slice', color);
-    row.append(node('span', 'legend-name', label), node('span', 'legend-votes', count + ' 票'));
-    if (total) row.append(node('strong', 'legend-percent', percent));
-    if (count > 0) {
-      const start = votesBefore / total, end = (votesBefore + count) / total;
-      stops.push(color + ' ' + start * 100 + '%', color + ' ' + end * 100 + '%');
-      // Small slices keep their exact percentage in the legend.
-      if (count / total >= .15) {
-        const angle = (start + end) * Math.PI - Math.PI / 2, radius = count === total ? 0 : 32;
-        const text = node('span', 'slice-label', percent);
-        text.style.left = (50 + Math.cos(angle) * radius) + '%';
-        text.style.top = (50 + Math.sin(angle) * radius) + '%';
-        sliceLabels.push(text);
-      }
-      votesBefore += count;
-    }
-    return row;
+    row.append(node('span', 'legend-name', label), node('strong', 'legend-percent', v.percents[i] + '%'));
+    rows.push(row);
   });
   pie.style.backgroundImage = total ? 'conic-gradient(' + stops.join(', ') + ')' : 'none';
-  pie.replaceChildren(...(total ? sliceLabels : [node('span', 'pie-empty', '0 票')]));
   legend.replaceChildren(...rows);
   panel.hidden = false;
   if (opening) by('reveal-answer').focus({preventScroll:true});
@@ -733,6 +790,7 @@ function nextTurn(v, active) {
 }
 function drawRound(v, active) {
   const result = v.phase === 'result';
+  show('round-meta', !result);
   words('round-no', '第 ' + v.round + ' 題'); words('topic', v.question.topic); words('question', v.question.text);
   show('answers', !result); show('turnout', !result); show('role', !result);
   renderResults(result ? v : null, v.speakerName);
@@ -877,4 +935,8 @@ function bootUnity() {
 }
 show('choose-role', roleHome);
 if (roleHome && query.get('stage') === 'moved') { words('notice', '房主已在另一個分頁開啟。'); show('notice', true); }
-if (!roleHome) { show('loading', true); prepareEntry(); bootUnity(); }
+if (lessonGuest && firstGuestCode && read('sessionStorage', 'finished-guest-room') === firstGuestCode) {
+  finishedGuestRoom = firstGuestCode;
+  show('class-score', true);
+  drawClassScore({phase:'end'}, true);
+} else if (!roleHome) { show('loading', true); prepareEntry(); bootUnity(); }

@@ -42,8 +42,15 @@ const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
       }
     }
     assert.equal(await page.locator('#class-quota').innerText(),'19 題');
-    assert.equal(await page.locator('#class-count').innerText(),'第一輪已有 4 人作答');
+    assert.equal(await page.locator('#class-title').innerText(),'換誰上台？');
+    assert.equal(await page.locator('#class-count').count(),0);
+    await page.getByRole('button',{name:/驗收成果/}).click();
+    assert.equal(await page.locator('#confirm-copy').innerText(),'共 19 題');
+    assert.equal(await page.locator('#no').evaluate(el=>el===document.activeElement),true);
+    await page.keyboard.press('Enter');
+    assert.equal((await state()).phase,'roster');
     await click('class-review');
+    await page.getByRole('button',{name:'開始驗收',exact:true}).click();
     const counts=[0,0,0,0], seen=new Set();
     for (let i=0;i<19;i++) {
       const v=await state(); assert.equal(v.total,19); assert.equal(v.number,i+1);
@@ -54,7 +61,7 @@ const base = process.env.LENS_URL || 'http://127.0.0.1:18136/';
         await page.reload(); await page.waitForFunction(()=>window.lensModel?.handset?.phase==='review');
         assert.equal((await state()).question.text,v.question.text);
       }
-      await votes(here); await click('handset-next');
+      await votes(here); await click('handset-next'); await click('handset-next');
     }
     assert.deepEqual(counts,[5,5,5,4]); assert.equal((await state()).phase,'sealed');
     await click('class-score-back');

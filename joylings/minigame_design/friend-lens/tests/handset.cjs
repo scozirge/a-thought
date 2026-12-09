@@ -57,7 +57,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
         assert.equal(await options().count(),v.question.choices.length);
         assert.ok(!history[id].has(v.question.text)); history[id].set(v.question.text,correct);
         await options().nth(correct).tap();
-        assert.equal(await page.locator('#handset-next').isDisabled(),v.expected > 0); assert.equal(v.correct,-1);
+        assert.ok(await page.locator('#handset-next').isEnabled()); assert.equal(v.correct,-1);
         if (id === 0 && q === 1) {
           await click('class-back'); await click('class-start');
           assert.equal((await state()).choice,correct); assert.equal((await state()).question.text,v.question.text);
@@ -79,7 +79,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       }
       assert.equal((await state()).phase,'roster');
     }
-    assert.equal((await state()).total,pairs); await click('class-review');
+    assert.equal((await state()).total,pairs); await click('class-review'); await click('yes');
     const seen = new Set();
     for (let i = 0; i < pairs; i++) {
       const v = await state(), id = v.target, correct = history[id].get(v.question.text), pair = id+'/'+v.question.text;
@@ -96,18 +96,20 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
         assert.equal((await state()).turn,v.turn); assert.equal((await state()).received,names.length);
       }
       assert.equal((await state()).correct,-1); await click('handset-next');
+      if (i === 0) await checkPie(page,await state(),v.name);
+      await click('handset-next');
     }
     assert.equal(seen.size,pairs); assert.equal((await state()).phase,'sealed'); assert.equal((await state()).scores,null);
-    assert.equal(await page.locator('#class-score-table').isVisible(),false); assert.equal(await page.locator('#class-score-back').innerText(),'顯示結果');
-    await click('class-score-back'); assert.equal(await page.locator('#class-score-title').innerText(),'剛開始同學對你的了解度');
-    assert.ok((await state()).scores.every(row=>row.afterPercent===-1));
-    await click('class-score-back');
+    assert.equal(await page.locator('#class-score-table').isVisible(),false); assert.equal(await page.locator('#class-score-back').innerText(),'公布結果');
+    await click('class-score-back'); assert.equal(await page.locator('#class-score-title').innerText(),'同學對你的了解度');
+    assert.deepEqual(await page.locator('#class-score-table thead th').allTextContents(),['同學','課程前','課程後']);
     const results = (await state()).scores;
     const guessesPerStudent = (names.length-1)*5;
     for (let i = 0; i < names.length; i++) {
       const row=results[i]; assert.equal(row.name,names[i]);
       assert.deepEqual([row.beforeRight,row.beforeTotal,row.beforePercent],[before[i].right,guessesPerStudent,Math.round(before[i].right*100/guessesPerStudent)]);
       assert.deepEqual([row.afterRight,row.afterTotal,row.afterPercent],[after[i].right,guessesPerStudent,Math.round(after[i].right*100/guessesPerStudent)]);
+      assert.deepEqual(await page.locator('#class-score-people tr').nth(i).locator('th,td').allTextContents(),[names[i],row.beforePercent+'%',row.afterPercent+'%']);
     }
     await page.screenshot({path:path.join(out,'comparison.png')});
     for(const width of [320,390,945,1365]) {
@@ -116,6 +118,11 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     }
     await page.setViewportSize({width:390,height:844}); await click('class-score-back');
     assert.equal(await page.locator('#class-score-title').innerText(),ending);
+    const followup=page.locator('#ending-followup');
+    assert.equal(await followup.isVisible(),false);
+    assert.equal(await followup.evaluate(el=>getComputedStyle(el).animationDelay),'3s');
+    await page.waitForFunction(()=>getComputedStyle(document.getElementById('ending-followup')).opacity==='1' && getComputedStyle(document.getElementById('ending-followup')).visibility==='visible');
+    assert.equal(await followup.innerText(),'好朋友之間，即使了解對方的優點跟缺點，還是能好好相處～');
     await page.screenshot({path:path.join(out,'ending.png')});
     assert.equal(await page.evaluate(()=>localStorage.getItem('friend-lens.v1.last-classroom')),legacy);
     assert.deepEqual(errors,[]);
@@ -141,17 +148,20 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       }
       await click('handset-next');
     }
-    await click('class-review');
+    await click('class-review'); await click('yes');
     for (let i=0; i<5; i++) {
-      assert.equal((await state()).number,i+1); assert.ok(await page.locator('#handset-next').isDisabled());
+      assert.equal((await state()).number,i+1); assert.ok(await page.locator('#handset-next').isEnabled());
       assert.equal(await page.locator('#class-local').isVisible(),false);
-      await options().first().click(); await options().last().click(); await click('handset-next');
+      if (i>0) { await options().first().click(); await options().last().click(); }
+      await click('handset-next');
+      if (i===0) { const v=await state(); await checkPie(page,v,v.name); }
+      await click('handset-next');
     }
-    await click('class-score-back'); await click('class-score-back');
+    await click('class-score-back');
     assert.equal((await state()).scores[0].afterTotal,0);
     assert.match(await page.locator('#class-score-table').innerText(),/尚無猜答/);
-    await click('class-score-back'); await click('open-settings'); await click('advanced-settings'); await click('open-reset');
-    await page.locator('#reset-text').fill('清除全部作答'); await click('confirm-reset');
+    await click('class-score-back'); await click('class-home'); await page.locator('#role-host').waitFor();
+    await page.goto(soloUrl); await page.waitForFunction(()=>window.lensModel?.handset?.phase==='roster');
     await page.locator('#class-name').fill('小平'); await click('class-start');
     assert.equal((await state()).name,'小平'); assert.equal((await state()).phase,'play');
     console.log('PASS 單人免輸名，直接點選完成兩輪，並可在換人時輸入名字直接開始。');
@@ -191,10 +201,10 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
       }
       await click('handset-next'); await click('handset-next');
     }
-    assert.equal(firstRound.size,5); await click('class-review');
+    assert.equal(firstRound.size,5); await click('class-review'); await click('yes');
     for (let i=0; i<5; i++) {
       const v=await state(); checkQuestion(v); recall.add(v.question.text);
-      await options().first().click(); await click('handset-next');
+      await options().first().click(); await click('handset-next'); await click('handset-next');
     }
     assert.deepEqual(recall,firstRound); assert.equal((await state()).phase,'sealed');
     console.log('PASS test 的海報舊題由兩種存檔接回都換成指定題，五題及整輪驗收逐項符合題庫，再刷新保留新答案。');

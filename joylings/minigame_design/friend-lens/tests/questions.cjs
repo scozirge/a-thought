@@ -28,35 +28,40 @@ function retiredHand(peer) {
 async function checkPie(page, view, name) {
   assert.ok(await page.locator('#results').isVisible());
   assert.equal(await page.locator('#answers').isVisible(),false);
-  assert.equal(await page.locator('#answer-owner').innerText(),name+' 的答案');
+  assert.ok((await page.locator('#question').innerText()).includes(name));
+  assert.equal(await page.locator('#round-meta').isVisible(),false);
   assert.equal(await page.locator('#answer-value').innerText(),view.question.choices[view.correct]);
   assert.equal(await page.locator('#open-settings').isVisible(),false);
-  assert.deepEqual(await page.locator('.legend-name').allTextContents(),view.question.choices);
-  assert.deepEqual(await page.locator('.legend-votes').allTextContents(),view.counts.map(n=>n+' 票'));
+  const voted = view.question.choices.map((_,i)=>i).filter(i=>view.counts[i]>0);
+  assert.deepEqual(await page.locator('.legend-name').allTextContents(),voted.map(i=>view.question.choices[i]));
   const total=view.counts.reduce((sum,n)=>sum+n,0);
   const rate=total ? Math.round(1000*view.counts[view.correct]/total)/10+'%' : '尚無猜答';
   assert.equal(await page.locator('#answer-rate').innerText(),rate);
+  const majority = view.counts[view.correct] > total - view.counts[view.correct];
+  const expected = view.phase === 'review'
+    ? (majority ? '太好了！了解朋友，還能好好相處才是好朋友！' : '可惜！大家要再多多認識'+name)
+    : (majority ? '太好了！很多人了解'+name : '可惜！大家要多了解身邊的朋友喔！');
+  const message = page.locator('#reveal-message');
+  assert.equal(await message.innerText(),expected);
+  assert.equal(await message.evaluate(el=>el.classList.contains('celebrate')),majority);
+  assert.equal(await page.locator('#distribution').isVisible(),total>0);
+  assert.deepEqual(await page.locator('.legend-percent').allTextContents(),voted.map(i=>view.percents[i]+'%'));
+  if (!total) return;
   const pie=await page.locator('#vote-pie').evaluate(el=>({
-    width:el.offsetWidth,height:el.offsetHeight,fill:getComputedStyle(el).backgroundImage,text:el.textContent
+    width:el.offsetWidth,height:el.offsetHeight,fill:getComputedStyle(el).backgroundImage
   }));
-  assert.ok(pie.width>=110 && pie.width===pie.height);
-  if (!total) {
-    assert.equal(pie.fill,'none'); assert.equal(pie.text,'0 票');
-    assert.equal(await page.locator('.legend-percent').count(),0);
-    return;
-  }
-  assert.deepEqual(await page.locator('.legend-percent').allTextContents(),view.percents.map(n=>n+'%'));
+  assert.ok(pie.width>=72 && pie.width===pie.height);
   assert.match(pie.fill,/^conic-gradient\(/);
   const stops = [...pie.fill.matchAll(/([\d.]+)%/g)].map(m=>Number(m[1]));
-  const expected = [];
+  const boundaries = [];
   let count = 0;
   for (const votes of view.counts.filter(n=>n>0)) {
-    expected.push(100*count/total);
+    boundaries.push(100*count/total);
     count+=votes;
-    expected.push(100*count/total);
+    boundaries.push(100*count/total);
   }
-  assert.equal(stops.length,expected.length);
-  assert.ok(stops.every((n,i)=>Math.abs(n-expected[i])<.001));
+  assert.equal(stops.length,boundaries.length);
+  assert.ok(stops.every((n,i)=>Math.abs(n-boundaries[i])<.001));
 }
 
 const classNames = ['昕倫','妤萱','禹安','承融','騏甫','Darren','錢利','垚妘','彥智'];

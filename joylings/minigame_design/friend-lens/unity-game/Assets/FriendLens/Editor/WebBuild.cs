@@ -38,9 +38,9 @@ namespace FriendLens.Editor
             Expect(result.correct == lastChoice && result.counts.Length == optionCount && result.counts.Take(3).SequenceEqual(new[] { 1, 1, 1 })
                 && result.percents.Take(3).SequenceEqual(new[] { 34, 33, 33 }) && result.percents.Sum() == 100, "本人票排除及百分比總和");
             Expect(recovered.Next() == 3 && recovered.Start(bank, 3), "輪替");
-            recovered.Choose(3, 2, 2);
-            Expect(!recovered.Reveal(), "至少一張台下票");
-            recovered.Choose(5, 2, 1);
+            Expect(!recovered.Reveal() && recovered.Choose(3, 2, 2) && recovered.Reveal()
+                && recovered.View(bank, 5).counts.Sum() == 0 && !recovered.Choose(5, 2, 1), "主角選好就能以零票揭曉並停止收票");
+            Expect(recovered.Start(bank, 3) && recovered.Choose(3, 3, 2) && recovered.Choose(5, 3, 1), "下一題重新收票");
             Expect(recovered.Reveal() && recovered.View(bank, 5).percents[1] == 100, "只算已投票");
             var ids = bank.Deal(-1);
             Expect(ids.Count == bank.Items.Length && ids.Distinct().Count() == ids.Count, "題目洗牌不重複");
@@ -99,7 +99,7 @@ namespace FriendLens.Editor
             }
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
             PlayerSettings.companyName = "AThought"; PlayerSettings.productName = "Friend Lens";
-            PlayerSettings.bundleVersion = "0.9.0"; PlayerSettings.WebGL.template = "PROJECT:FriendLens";
+            PlayerSettings.bundleVersion = "0.9.1"; PlayerSettings.WebGL.template = "PROJECT:FriendLens";
             PlayerSettings.runInBackground = true; PlayerSettings.SplashScreen.show = false;
             PlayerSettings.colorSpace = ColorSpace.Gamma;
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;

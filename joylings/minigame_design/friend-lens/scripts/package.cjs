@@ -36,7 +36,7 @@ for (const file of ['client.js', 'style.css']) {
 fs.writeFileSync(path.join(output, 'questions.html'), questionList(path.join(root, 'unity-game/Assets/Resources/questions.txt')));
 fs.copyFileSync(path.join(__dirname, 'serve.cjs'), path.join(output, 'serve.cjs'));
 fs.writeFileSync(path.join(output, 'START.cmd'), '@echo off\r\ncd /d "%~dp0"\r\nnode serve.cjs 18136 --open\r\nif errorlevel 1 pause\r\n');
-fs.writeFileSync(path.join(output, 'Readme.txt'), '\uFEFF朋友放大鏡｜房主手機試玩包\r\n\r\n完整解壓縮後，在裝有 Node.js 18 以上的 Windows 電腦雙擊 START.cmd。遊戲期間保持服務視窗開啟。\r\n其他系統可在本目錄執行 node serve.cjs，再開啟 http://127.0.0.1:18136/ 。同一網路的手機可用電腦的區網位址與 18136 埠開啟遊戲。\r\n手機按「我要上台」開房，台下電腦按「我在台下」，選同一個房號和自己的名字入座。也可在手機按「同機作答」。\r\n每人輪流拿同一支手機上台，最多答 5 題。第一輪有答案就能開始驗收。第二輪依人平均輪抽，每組姓名與已答題目只考一次，考完由房主公布課前與課後的了解度。\r\n');
+fs.writeFileSync(path.join(output, 'Readme.txt'), '\uFEFF朋友放大鏡｜房主手機試玩包\r\n\r\n完整解壓縮後，在裝有 Node.js 18 以上的 Windows 電腦雙擊 START.cmd。遊戲期間保持服務視窗開啟。\r\n其他系統可在本目錄執行 node serve.cjs，再開啟 http://127.0.0.1:18136/ 。同一網路的手機可用電腦的區網位址與 18136 埠開啟遊戲。\r\n手機按「我要上台」開房，台下電腦按「我在台下」，選同一個房號就能猜答。也可在手機按「同機作答」。\r\n每人輪流拿同一支手機上台，最多答 5 題。第一輪有答案就能開始驗收。第二輪依人平均輪抽，每組姓名與已答題目只考一次，每題可由房主公布結果。收卷後能在一張表中比較課程前後的了解度。\r\n');
 fs.mkdirSync(licenses, { recursive: true });
 for (const file of ['Fusion/Plugins/NanoSockets/libnanosockets_LICENSE.txt', 'PhotonLibs/WebSocket/websocket-sharp.README', 'Fusion/build_info.txt']) {
   fs.copyFileSync(path.join(sdk, file), path.join(licenses, path.basename(file)));

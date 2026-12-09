@@ -44,8 +44,10 @@ namespace FriendLens.Editor
                     int answer = options - 1;
                     Check(v.question.text.StartsWith(v.name + " ") && room.View("audience").question.text == v.question.text
                         && !Act("choose", options), "手機與台下顯示同一人的問題、只接受題內選項");
+                    Check(!room.View().canAdvance && !Act("reveal"), "上台同學先選自己的答案");
                     Go("choose", answer);
-                    Check(room.View("audience").choice == -1 && room.View("audience").correct == -1 && !Act("reveal"), "第一輪先收台下猜答");
+                    Check(room.View("audience").choice == -1 && room.View("audience").correct == -1 && room.View().canAdvance,
+                        "台下尚未猜答時，只有房主能揭曉");
                     Check(!room.Vote(id, room.turn, answer) && !room.Vote((id + 1) % 5, room.turn - 1, 0), "排除本人與過期答題");
                     for (int peer = 0; peer < 5; peer++) if (peer != id)
                     {
@@ -75,7 +77,7 @@ namespace FriendLens.Editor
             {
                 var v = room.View();
                 int answer = room.students[v.target].cards[room.review[i].entry].answer;
-                Check(!Act("next") && !Act("solo-next") && !Act("publish") && v.correct == -1 && v.scores == null && v.expected == 5, "考完才收卷");
+                Check(!Act("next") && !Act("solo-reveal") && !Act("publish") && v.correct == -1 && v.scores == null && v.expected == 5, "先公布當題，最後收卷");
                 for (int peer = 0; peer < 5; peer++)
                     Check(room.Vote(peer, room.turn, (v.target == 0) != (peer == v.target) ? answer : (answer + 1) % v.question.choices.Length), "全班都可以答");
                 if (i == 7)
@@ -92,15 +94,19 @@ namespace FriendLens.Editor
                         "驗收中移除學生會跳過其題目並保留已考進度");
                 }
                 Check(room.View("audience").correct == -1 && room.View().percents == null && room.View().scores == null, "考試中不公開答案");
+                Go("reveal");
+                Check(room.View("audience").correct == answer && room.View().counts.Sum() == 5 && !room.Vote(0, room.turn, answer), "驗收只公布當題並停止收票");
                 Go("next");
             }
             Check(room.phase == "sealed" && room.View("audience").scores == null, "等房主顯示結果");
             Go("publish");
-            var before = room.View("audience").scores;
-            Check(before[0].beforePercent == 0 && before[1].beforePercent == 100 && before.All(s => s.beforeTotal == 20 && s.afterPercent == -1), "課前百分比");
-            Go("after");
             var after = room.View("audience").scores;
+            Check(after[0].beforePercent == 0 && after[1].beforePercent == 100 && after.All(s => s.beforeTotal == 20), "同時公布課前百分比");
             Check(after[0].afterPercent == 100 && after[1].afterPercent == 0 && after.All(s => s.afterTotal == 20), "課後排除本人");
+            var oldScores = JsonConvert.DeserializeObject<HostClassroom>(JsonConvert.SerializeObject(room));
+            oldScores.phase = "before";
+            var restoredScores = HostClassroom.Open(bank, JsonConvert.SerializeObject(oldScores));
+            Check(restoredScores.phase == "after" && restoredScores.View().scores[0].afterPercent == 100, "舊版成績頁直接接回比較表");
             Go("finish"); Check(room.phase == "end", "全班結語");
             Check(!Act("restart") && !Act("reset-answers") && !Act("reset-answers", name:"清除"), "課程結束也需要完整確認文字");
             Go("reset-answers", name:"清除全部作答");
@@ -112,10 +118,10 @@ namespace FriendLens.Editor
             Go("start");
             for (int i = 0; i < 5; i++) { Go("choose", 0); Go("reveal"); Go("next"); }
             Go("review");
-            Check(!Act("next") && !Act("solo-next", -1), "單人也要先選答案");
-            for (int i = 0; i < 5; i++) Go("solo-next", room.View().question.choices.Length - 1);
+            Check(!Act("next") && !Act("solo-reveal", -1), "略過單人猜答時不填入假票");
+            for (int i = 0; i < 5; i++) { Go("solo-reveal", room.View().question.choices.Length - 1); Go("next"); }
             Check(room.students[0].cards.All(c => c.after.Count == 1), "單人考試每題一票");
-            Go("publish"); Go("after");
+            Go("publish");
             Check(room.View().scores[0].beforePercent == -1 && room.View().scores[0].afterPercent == -1, "尚無猜答不顯示為零分");
 
             var archived = new QuestionBank(System.IO.File.ReadAllText("Assets/FriendLens/Editor/questions-v1-round.txt"));
@@ -139,7 +145,7 @@ namespace FriendLens.Editor
             for (int i = 0; i < 2; i++) { Go("choose", 0); Go("reveal"); Go("next"); }
             Go("review");
             Check(room.reviewIndex == 3 && room.View().number == 4, "已答過的有效姓名與題目不重考");
-            Go("solo-next", 0); Go("solo-next", 0);
+            for (int i = 0; i < 2; i++) { Go("solo-reveal", 0); Go("next"); }
             Check(room.phase == "sealed", "補答完即可顯示成果");
         }
 
@@ -161,9 +167,17 @@ namespace FriendLens.Editor
                 "房主重開保留匿名票和離線前的票");
             Check(Act("roster") && Act("review") && !room.View().soloReview && room.View(second).canVote,
                 "一台台下裝置也能驗收，不會切換為房主單人作答");
-            Check(room.VoteAudience(second, room.turn, 1) && Act("next") && Act("publish") && Act("after"), "匿名驗收收卷");
+            Check(room.VoteAudience(second, room.turn, 1) && Act("reveal") && Act("next") && Act("publish"), "匿名驗收收卷");
             var score = room.View().scores.Single();
             Check(score.beforePercent == 50 && score.afterPercent == 100, "匿名答對率與了解度按實際票數計算");
+            room = HostClassroom.Open(bank, "", new[] { "小晴" });
+            room.SetAudience(new[] { first, second });
+            Check(Act("start") && Act("choose", 2) && Act("reveal") && room.View().counts.Sum() == 0
+                && !room.VoteAudience(first, room.turn, 2), "兩人都未答也能揭曉，之後的票不計");
+            Check(Act("roster") && Act("review") && Act("reveal") && room.View(second).correct == 2
+                && room.View().counts.Sum() == 0 && !room.VoteAudience(second, room.turn, 2), "驗收零票也能公布真實答案");
+            room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
+            Check(room.View().correct == 2 && Act("next") && Act("publish") && room.View().scores[0].afterPercent == -1, "接回空票結果後可收卷");
         }
 
         static void CheckPartialReview(QuestionBank bank)
@@ -195,7 +209,7 @@ namespace FriendLens.Editor
                 Check(counts.Max() - counts.Min() <= 1, "驗收依人平均輪抽");
                 for (int voter = 0; voter < 4; voter++) Check(room.Vote(voter, room.turn, 1), "出席學生完成驗收");
                 if (i == 7) room = HostClassroom.Open(bank, JsonConvert.SerializeObject(room));
-                Check(Act("next"), "驗收進度可接回");
+                Check(Act("reveal") && Act("next"), "驗收進度可接回");
             }
             Check(counts.SequenceEqual(new[] {5,5,5,4}) && room.phase == "sealed" && Act("publish") && room.View().scores.Length == 4, "十九題收卷排除缺席者");
         }

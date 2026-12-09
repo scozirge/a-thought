@@ -221,7 +221,7 @@ namespace FriendLens
             return true;
         }
 
-        public bool ReadyToReveal => !revealed && ballots.ContainsKey(speaker) && ballots.Count > 1;
+        public bool ReadyToReveal => !revealed && ballots.ContainsKey(speaker);
 
         public bool Reveal()
         {

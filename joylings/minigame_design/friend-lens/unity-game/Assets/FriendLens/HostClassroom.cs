@@ -10,7 +10,7 @@ namespace FriendLens
     {
         public Question question;
         public int answer = -1;
-        public bool shown;
+        public bool shown, reviewShown;
         public Dictionary<int, int> before = new Dictionary<int, int>(), after = new Dictionary<int, int>();
         public Dictionary<string, int> audienceBefore = new Dictionary<string, int>(), audienceAfter = new Dictionary<string, int>();
     }
@@ -87,6 +87,7 @@ namespace FriendLens
                     var saved = data.ToObject<HostClassroom>();
                     if (saved != null && saved.Valid())
                     {
+                        if (saved.phase == "before") { saved.phase = "after"; saved.revision++; }
                         saved.RestoreQuestions(bank);
                         // Old checkpoints recorded answers and votes but had no attendance field.
                         foreach (var student in saved.students)
@@ -162,7 +163,7 @@ namespace FriendLens
                     || s.completed < 0 || s.completed > s.cards.Count) return false;
                 foreach (var card in s.cards)
                     if (card?.question?.Valid() != true || (card.answer != -1 && !card.question.HasChoice(card.answer))
-                        || (card.shown && card.answer < 0) || !ValidVotes(card.before, card.question)
+                        || ((card.shown || card.reviewShown) && card.answer < 0) || !ValidVotes(card.before, card.question)
                         || card.before.ContainsKey(i) || !ValidVotes(card.after, card.question)
                         || !ValidAudienceVotes(card.audienceBefore, card.question) || !ValidAudienceVotes(card.audienceAfter, card.question)) return false;
                 if (s.cards.Take(s.completed).Any(c => !c.shown) || s.cards.Select(c => c.question.text).Distinct().Count() != s.cards.Count) return false;
@@ -187,6 +188,7 @@ namespace FriendLens
         int Target => phase == "play" ? selected : review[reviewIndex].student;
         LessonCard Current => phase == "play" ? students[selected].cards[students[selected].completed]
             : students[Target].cards[review[reviewIndex].entry];
+        bool Revealed => phase == "play" ? Current.shown : Current.reviewShown;
         Dictionary<int,int> Ballots => phase == "play" ? Current.before : Current.after;
         Dictionary<string,int> AudienceBallots => phase == "play" ? Current.audienceBefore : Current.audienceAfter;
         int Received => Ballots.Count + AudienceBallots.Count;
@@ -210,7 +212,7 @@ namespace FriendLens
         public bool VoteAudience(string ticket, int questionTurn, int choice)
         {
             if (!onlineAudience.Contains(ticket) || !Asking || turn != questionTurn || !Current.question.HasChoice(choice)
-                || (phase == "play" && Current.shown) || AudienceChoice(ticket) >= 0) return false;
+                || Revealed || AudienceChoice(ticket) >= 0) return false;
             AudienceBallots.Add(ticket, choice);
             revision++;
             return true;
@@ -300,6 +302,7 @@ namespace FriendLens
             bool AlreadyAnswered(RecallQuestion p)
             {
                 var card = students[p.student].cards[p.entry];
+                if (card.reviewShown) return true;
                 return audienceSinceTurn < 0 ? card.after.Count == voters
                     : card.audienceAfter.Count > 0 && onlineAudience.All(card.audienceAfter.ContainsKey);
             }
@@ -311,8 +314,8 @@ namespace FriendLens
 
         public bool Vote(int voter, int questionTurn, int choice)
         {
-            if (!Asking || questionTurn != turn || voter < 0 || voter >= students.Count || !Current.question.HasChoice(choice)
-                || (phase == "play" && (voter == Target || Current.shown)) || (phase == "review" && !students[voter].attended)
+            if (!Asking || Revealed || questionTurn != turn || voter < 0 || voter >= students.Count || !Current.question.HasChoice(choice)
+                || (phase == "play" && voter == Target) || (phase == "review" && !students[voter].attended)
                 || Ballots.ContainsKey(voter)) return false;
             students[voter].attended = true;
             Ballots.Add(voter, choice);
@@ -355,7 +358,7 @@ namespace FriendLens
                     var card = Current;
                     if (input.op == "choose" && !card.shown && card.question.HasChoice(input.value))
                     { card.answer = input.value; students[selected].attended = true; }
-                    else if (input.op == "reveal" && !card.shown && card.answer >= 0 && Received == ExpectedVotes) card.shown = true;
+                    else if (input.op == "reveal" && !card.shown && card.answer >= 0) card.shown = true;
                     else if (input.op == "roster" || (input.op == "next" && card.shown))
                     {
                         if (card.shown) students[selected].completed++;
@@ -374,17 +377,19 @@ namespace FriendLens
                     else return false;
                     break;
                 case "review":
-                    if (input.op == "solo-next" && audienceSinceTurn < 0 && Attendance == 1)
+                    if (input.op == "reveal" || input.op == "solo-reveal")
                     {
-                        if (!Vote(students.FindIndex(s => s.attended), input.turn, input.value)) return false;
+                        if (Revealed) return false;
+                        if (input.op == "solo-reveal" && (audienceSinceTurn >= 0 || Attendance != 1 ||
+                            !Vote(students.FindIndex(s => s.attended), input.turn, input.value))) return false;
+                        Current.reviewShown = true;
+                        break;
                     }
-                    else if (input.op != "next") return false;
-                    if (Received == 0 || Received != ExpectedVotes) return false;
+                    if (input.op != "next" || !Revealed) return false;
                     if (++reviewIndex == review.Count) phase = "sealed";
                     turn++;
                     break;
-                case "sealed": if (input.op != "publish") return false; phase = "before"; break;
-                case "before": if (input.op != "after") return false; phase = "after"; break;
+                case "sealed": if (input.op != "publish") return false; phase = "after"; break;
                 case "after": if (input.op != "finish") return false; phase = "end"; break;
                 default: return false;
             }
@@ -394,7 +399,7 @@ namespace FriendLens
 
         static int Rate(int right, int total) => total == 0 ? -1 : (100 * right + total / 2) / total;
 
-        Understanding[] Scores(bool includeAfter)
+        Understanding[] Scores()
         {
             return students.Select((s, id) => {
                 var row = new Understanding { name = s.name };
@@ -405,15 +410,14 @@ namespace FriendLens
                         row.beforeTotal++;
                         if (choice == c.answer) row.beforeRight++;
                     }
-                    if (includeAfter)
-                        foreach (var choice in c.after.Where(v => v.Key != id).Select(v => v.Value).Concat(c.audienceAfter.Values))
-                        {
-                            row.afterTotal++;
-                            if (choice == c.answer) row.afterRight++;
-                        }
+                    foreach (var choice in c.after.Where(v => v.Key != id).Select(v => v.Value).Concat(c.audienceAfter.Values))
+                    {
+                        row.afterTotal++;
+                        if (choice == c.answer) row.afterRight++;
+                    }
                 }
                 row.beforePercent = Rate(row.beforeRight, row.beforeTotal);
-                if (includeAfter) row.afterPercent = Rate(row.afterRight, row.afterTotal);
+                row.afterPercent = Rate(row.afterRight, row.afterTotal);
                 return row;
             }).Where((row, id) => students[id].cards.Any(c => c.answer >= 0)).ToArray();
         }
@@ -425,7 +429,7 @@ namespace FriendLens
                 anonymous = !host, people = students.Count };
             if (host) v.names = students.Select(s => s.name).ToArray();
             if (host) v.removedPresets = removedPresets.ToArray();
-            if (phase == "before" || phase == "after") { v.scores = Scores(phase == "after"); return v; }
+            if (phase == "after") { v.scores = Scores(); return v; }
             if (phase == "sealed" || phase == "end") return v;
             if (phase == "roster")
             {
@@ -442,16 +446,16 @@ namespace FriendLens
             v.total = first ? BatchSize : review.Count;
             v.expected = ExpectedVotes; v.received = Received;
             v.choice = host ? (first ? c.answer : -1) : AudienceChoice(audienceTicket);
-            bool open = !first || !c.shown;
+            bool open = !Revealed;
             v.canVote = !host && open && v.choice < 0;
-            v.soloReview = host && !first && audienceSinceTurn < 0 && v.expected == 1 && v.received == 0;
-            v.canAdvance = host && (first && c.shown || (v.received == v.expected && (first ? c.answer >= 0 : v.received > 0)));
+            v.soloReview = host && open && !first && audienceSinceTurn < 0 && v.expected == 1 && v.received == 0;
+            v.canAdvance = host && c.answer >= 0;
             if (host && open) v.waiting = Enumerable.Range(0, students.Count).Where(id => (first ? id != Target : students[id].attended) && !Ballots.ContainsKey(id)).ToArray();
-            if (first && c.shown)
+            if (!open)
             {
                 v.correct = c.answer;
                 v.counts = new int[c.question.choices.Length];
-                foreach (int value in c.before.Values.Concat(c.audienceBefore.Values)) v.counts[value]++;
+                foreach (int value in Ballots.Values.Concat(AudienceBallots.Values)) v.counts[value]++;
                 v.percents = RoomBook.Percentages(v.counts);
             }
             return v;
