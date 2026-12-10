@@ -2,7 +2,10 @@
 const by = id => document.getElementById(id);
 const show = (id, visible) => { by(id).hidden = !visible; };
 const words = (id, value) => { if (by(id).textContent !== value) by(id).textContent = value; };
-const pieColors = ['#72b5a5', '#f0bc75', '#90b2df', '#b7a1d2', '#e49eac', '#b3c77d'];
+const pieColors = [
+  '#72b5a5', '#f0bc75', '#90b2df', '#b7a1d2', '#e49eac', '#b3c77d',
+  '#277768', '#a76822', '#466caa', '#80598d', '#ad4a61', '#687e37'
+];
 const accuracyFormat = new Intl.NumberFormat('zh-TW', {style:'percent', maximumFractionDigits:1});
 const namedColors = new Map([['紅色','#e78983'],['藍色','#85b0e4'],['黃色','#ead263'],['粉紅色','#e9a6c9'],['綠色','#8fbe8c'],['橘色','#f0a863']]);
 const query = new URL(location.href).searchParams;

@@ -498,7 +498,7 @@ export default function ClassroomHome() {
               <ArrowUpRight size={22} aria-hidden="true" />
             </a>
             <div className="activity-content">
-              <p className="catalog-question-context">第一輪輪流拿手機上台，每人最多答 5 題，台下用電腦猜。第二輪換大家一起答，看看還記得多少。 <a href={`${FRIEND_LENS_PUBLIC_URL}questions.html`} target="_blank" rel="noopener noreferrer">看全部 18 題</a></p>
+              <p className="catalog-question-context">第一輪輪流拿手機上台，每人最多答 5 題，台下用電腦猜。第二輪換大家一起答，看看還記得多少。 <a href={`${FRIEND_LENS_PUBLIC_URL}questions.html`} target="_blank" rel="noopener noreferrer">看全部 20 題</a></p>
             </div>
           </section>
 

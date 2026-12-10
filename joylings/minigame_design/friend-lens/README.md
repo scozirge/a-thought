@@ -18,7 +18,7 @@
 
 要讓整班從第一輪重新開始，在房主手機依序選「課程設定」→「進階設定」→「清除作答紀錄」，輸入「清除全部作答」並按「確認清除」。這會清除本次課程兩輪的答案、投票和成績，保留目前的學生名單、房號和座位。
 
-本課程有 18 道指定題目，每題有 3 到 6 個選項。上台手機、台下電腦及第二輪驗收都會將姓名帶入題目。清單以 A 上台為例，每次打包都從遊戲題庫產生。[完整題目與選項](https://scozirge.github.io/friend-lens/questions.html) · [遊戲題庫](unity-game/Assets/Resources/questions.txt)
+本課程有 20 道題目，包含十二星座與國小一到六年級。上台手機、台下電腦及第二輪驗收都會將姓名帶入題目。清單以 A 上台為例，每次打包都從遊戲題庫產生。[完整題目與選項](https://scozirge.github.io/friend-lens/questions.html) · [遊戲題庫](unity-game/Assets/Resources/questions.txt)
 
 ## 既有多人連線試作
 

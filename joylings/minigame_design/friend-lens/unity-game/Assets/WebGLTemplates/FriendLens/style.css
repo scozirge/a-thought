@@ -192,6 +192,7 @@ dialog .actions { justify-content: flex-end; }
   .code-tag, .quiet { padding-inline: 9px; }
   .sheet { border-radius: 12px; }
   .answers { grid-template-columns: 1fr; }
+  .answers:has(> .answer:nth-child(7)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .answer { min-height: 49px; }
   .distribution { grid-template-columns: minmax(0, min(32%, 6.25rem)) minmax(0, 1fr); }
 }

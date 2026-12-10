@@ -49,7 +49,7 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     const host=await device(base.href,true); await click(host,'role-host'); await phase(host,'roster');
     await wait(host,()=>window.lensModel.linkState==='online');
     assert.deepEqual((await snap(host)).handset.names,classNames);
-    // Restore a known five-card hand on the isolated test phone to cover every option count over Photon.
+    // Restore a known five-card hand on the isolated test phone to exercise different option counts over Photon.
     const cards=[14,11,13,15,3].map(number=>({question:bank[number-1],answer:-1,shown:false,before:{},after:{}}));
     await host.page.evaluate(hand=>{
       const key='friend-lens.v1.lesson-v2', course=JSON.parse(sessionStorage.getItem(key));
@@ -115,12 +115,15 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
     await pc1.page.goto(base.href); await click(pc1,'role-audience');
     await pc1.page.getByRole('button',{name:'接回房間 '+code}).click();
     await phase(pc1,'roster');
+    const mixedHand=retiredHand(0);
+    mixedHand[3].question=bank.find(q=>q.text==='{name} 是什麼星座？');
+    mixedHand[4].question=bank.find(q=>q.text==='{name} 讀幾年級？');
     const obsoleteTurn=await host.page.evaluate(cards=>{
       const key='friend-lens.v1.lesson-v2', course=JSON.parse(sessionStorage.getItem(key));
       course.phase='play'; course.selected=1; course.students[1].cards=cards; course.students[1].completed=1;
       course.turn+=3; course.revision+=5;
       sessionStorage.setItem(key,JSON.stringify(course)); return course.turn;
-    },retiredHand(0));
+    },mixedHand);
     await host.page.reload({waitUntil:'domcontentloaded'});
     for(const d of devices) {
       await turn(d,obsoleteTurn+1);
@@ -153,6 +156,15 @@ const ending = '除了讓別人認識自己很重要以外，去了解別人也�
         if(id===0 && n===1) {
           assert.deepEqual(v.question.choices,['紅色','藍色','黃色','粉紅色','綠色','橘色']);
           await host.page.screenshot({path:path.join(out,'six-colors.png')});
+        }
+        if(id===1 && n===0) {
+          assert.equal(v.question.text,'小晴 是什麼星座？');
+          assert.deepEqual(v.question.choices,'牡羊座 金牛座 雙子座 巨蟹座 獅子座 處女座 天秤座 天蠍座 射手座 摩羯座 水瓶座 雙魚座'.split(' '));
+          assert.equal(await host.page.locator('#answers').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+        }
+        if(id===1 && n===1) {
+          assert.equal(v.question.text,'小晴 讀幾年級？');
+          assert.deepEqual(v.question.choices,['一年級','二年級','三年級','四年級','五年級','六年級']);
         }
         await host.page.locator('#answers button').nth(correct).click(); history[id].set(v.question.text,correct);
         assert.equal((await snap(pcs[id])).handset.canVote,true);
