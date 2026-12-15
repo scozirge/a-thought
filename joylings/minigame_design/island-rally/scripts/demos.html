@@ -63,11 +63,11 @@ function show(button) {
     const time=now-start
     let arrived=0, sent=0
     badges.forEach((icon,i)=>{
-      const t=(time-320-i*105)/970
+      const t=(time-320-i*114)/970
       if(t>=0) sent++
       if(t>=1) arrived++
       icon.style.display=t>0&&t<1?'block':'none'
-      if(t>0&&t<1) icon.setAttribute('transform','translate('+(145+246*t)+' '+(55+((i%3)-1)*19+22*Math.sin(t*Math.PI))+') scale(.65)')
+      if(t>0&&t<1) icon.setAttribute('transform','translate('+(145+246*t)+' '+(55+((i%3)-1)*22+22*Math.sin(t*Math.PI))+') scale(.65)')
     })
     byId('source').textContent=8-sent
     byId('target').textContent=Math.abs(4-arrived)

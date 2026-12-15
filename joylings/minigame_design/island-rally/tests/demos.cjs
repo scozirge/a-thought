@@ -19,14 +19,16 @@ const base=process.env.ISLAND_URL || 'http://127.0.0.1:18149/'
       assert.equal(await options.nth(i).getAttribute('aria-pressed'),'true')
       assert.equal(await page.locator('#right').getAttribute('fill'),'rgb('+tint+')')
       assert.equal(await page.locator('#target').textContent(),'3')
-      assert.equal(await page.locator('#waves g').count(),7)
+      assert.equal(await page.locator('#waves > g').count(),7)
+      assert.equal(await page.locator('#waves > g > circle[stroke]').count(),7)
+      assert.equal(await page.locator('#waves > g > path').count(),7)
     }
     for(const width of [280,320,375,640,1024]) {
       await page.setViewportSize({width,height:812})
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     }
     await page.emulateMedia({reducedMotion:'no-preference'})
-    await options.nth(6).tap()
+    await page.getByRole('button',{name:'巨蟹座'}).tap()
     await page.waitForTimeout(970)
     assert(await page.locator('#waves g:visible').count()>0)
     await page.screenshot({path:'artifacts/test/constellations-demo.png',fullPage:true})

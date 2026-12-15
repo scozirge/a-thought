@@ -138,15 +138,17 @@ namespace Island
             var d=spots[wave.To]-a;
             var side=new Vector2(-d.y,d.x).normalized;
             string badge=Badges[battle.Sign(wave.Team)];
-            float size=Mathf.Max(15,token*.27f);
+            // 同一列每隔兩個模擬步出發。按畫面上的間距限制直徑，保留小螢幕的辨識度。
+            float distance=d.magnitude;
+            float size=Mathf.Max(14,Mathf.Min(token*.28f,2.02f*distance/wave.Travel));
             for (int i=wave.Arrived;i<wave.Size;i++)
             {
                 float ticks=battle.Tick+accumulator*Battle.Hz-wave.Start-wave.Offset(i);
                 if(ticks<0) break;
                 float t=Mathf.Clamp01(ticks/wave.Travel);
-                float wiggle=.14f*Mathf.Sin(i*4.1f+t*8);
-                float lane=((i%3)-1+wiggle)*size*.95f;
-                float curve=Mathf.Sin(t*Mathf.PI)*Mathf.Min(d.magnitude*.16f, token*.81f);
+                float wiggle=.045f*Mathf.Sin(i*4.1f+t*8);
+                float lane=((i%3)-1+wiggle)*size*1.10f;
+                float curve=Mathf.Sin(t*Mathf.PI)*Mathf.Min(distance*.16f, token*.81f);
                 var p=a+d*t+side*(lane+curve);
                 Stamp(badge,p,size);
             }
