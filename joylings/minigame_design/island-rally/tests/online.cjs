@@ -3,15 +3,21 @@ const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const checkColors = require('./board-colors.cjs')
 const base = process.env.ISLAND_URL || 'http://127.0.0.1:18139/'
 const out = path.resolve(__dirname,'../artifacts/test')
 const count = Number(process.argv[2] || 2)
+const idle = process.argv.includes('--idle')
+const reconnect = process.argv.includes('--reconnect')
 assert(Number.isInteger(count) && count>=2 && count<=8)
 fs.mkdirSync(out,{recursive:true})
 const players = []
 const touchPages = new WeakSet()
 const errors = []
-const teams = ['藍貓','紅兔','紫貓熊','橘獅','綠蛙','粉豬','青企鵝','棕熊']
+const animals = ['藍貓','紅兔','紫貓熊','橘獅','綠蛙','粉豬','青企鵝','棕熊']
+// 故意讓每人的座位與動物不同，確認地圖、控制權和重連不依賴動物編號。
+const choices=[2,1,8,7,6,5,4,3]
+const teams=choices.map(id=>animals[id-1])
 const state = page=>page.locator('#access').evaluate(el=>({
   ...el.dataset, buttons:Array.from(el.children,c=>c.ariaLabel)
 }))
@@ -48,10 +54,29 @@ async function open(browser,index) {
   if(index===1) touchPages.add(p)
   p.on('pageerror',e=>errors.push(index+' '+String(e)))
   p.on('console',msg=>{
+    if(process.env.LINK_LOG && /Fusion|shut.?down|error|disconnect|socket|rejoin|timeout|warning|photon/i.test(msg.text()))
+      console.log(index, msg.text().replace(/[a-f0-9-]{24,}/gi,'[id]').split('\n')[0].slice(0,200))
+    if(reconnect && msg.text().includes('WebSocket is already in CLOSING or CLOSED state')) return
     if(msg.type()==='error' || /Exception|Assertion failed/.test(msg.text())) {
       const text=msg.text().slice(0,260).replace(/[a-f0-9-]{32,}/gi,'[id]')
       if(errors.length<8) console.error(index,text)
       errors.push(index+' '+text)
+    }
+  })
+  if (reconnect) await p.addInitScript(() => {
+    const sockets = new Set()
+    const Native = window.WebSocket
+    window.WebSocket = class extends Native {
+      constructor(...args) {
+        super(...args)
+        sockets.add(this)
+        this.addEventListener('close',()=>sockets.delete(this))
+      }
+    }
+    window.interruptGameConnection = () => {
+      const joined = Array.from(sockets).filter(socket=>socket.readyState===Native.OPEN)
+      for (const socket of joined) socket.close()
+      return joined.length
     }
   })
   await p.goto(base)
@@ -74,7 +99,7 @@ async function field(p,n) {
   assert.equal(s.buttons.filter(name=>name==='空地 5').length,tiles-n-1)
   const points=await p.locator('#access button').evaluateAll(all=>all.slice(1).map(c=>{
     const b=c.getBoundingClientRect()
-    return {x:b.x+b.width/2,y:b.y+b.height/2,w:b.width,h:b.height}
+    return {name:c.ariaLabel,x:b.x+b.width/2,y:b.y+b.height/2,w:b.width,h:b.height}
   }))
   const {width,height}=p.viewportSize()
   for(const [i,b] of points.entries()) {
@@ -83,6 +108,7 @@ async function field(p,n) {
       assert(Math.hypot(a.x-b.x,a.y-b.y)>=b.w*.98,'據點重疊')
     }
   }
+  if(touchPages.has(p)) await checkColors(p,points)
   assert.equal(s.stars,'0')
   return s
 }
@@ -104,6 +130,21 @@ const send=async(p,from,to)=>{
     await p.waitForTimeout(135)
   }
 }
+async function suspend(page,ms,stopFrames=false) {
+  const cdp=await page.context().newCDPSession(page)
+  if(stopFrames) {
+    // 有持續 WebSocket 流量的 Chrome 分頁可能繼續運行，另暫停主執行緒模擬系統掛起。
+    await cdp.send('Debugger.enable')
+    await cdp.send('Debugger.pause')
+  } else await cdp.send('Page.setWebLifecycleState',{state:'frozen'})
+  try { await new Promise(resolve=>setTimeout(resolve,ms)) }
+  finally {
+    if(stopFrames) await cdp.send('Debugger.resume')
+    else await cdp.send('Page.setWebLifecycleState',{state:'active'})
+    await cdp.detach()
+    await page.bringToFront()
+  }
+}
 async function test(browser){
   const host=await open(browser,0)
   await click(host,'連線')
@@ -115,6 +156,13 @@ async function test(browser){
   assert.match(code,/^[1-9][0-9]{3}$/)
   assert(!initial.buttons.includes('開始'))
   console.log('房主開房，單人不可開始',code)
+  if(idle) {
+    await host.waitForFunction(()=>typeof wakeLock!=='undefined' && !!wakeLock)
+    await suspend(host,5500)
+    await host.waitForFunction(()=>!!wakeLock && !wakeLock.released)
+    await wait(host,{page:'Waiting',members:1,seat:1,code})
+    console.log('等候室防休眠與切回畫面通過')
+  }
   const guests=[]
   for(let i=1;i<count;i+=2){
     guests.push(...await Promise.all([i,i+1].filter(j=>j<count).map(async j=>{
@@ -126,11 +174,73 @@ async function test(browser){
   const group=[host,...guests]
   const roster=await Promise.all(group.map(p=>wait(p,{page:'Waiting',members:count})))
   assert.equal(new Set(roster.map(s=>s.seat)).size,count)
-  assert(roster[0].buttons.includes('開始'))
+  assert(roster.every(s=>s.animal==='0' && !s.buttons.includes('開始')))
+  await photo(host,'pick')
+  // 同時選取棕熊，房間只能接受其中一人。
+  const pair=count>2?[guests[0],guests[1]]:[host,guests[0]]
+  await Promise.all(pair.map(p=>p.getByRole('button',{name:'選棕熊'}).evaluate(b=>b.click())))
+  await Promise.all(group.map(p=>wait(p,{picked:1})))
+  const taken=await Promise.all(pair.map(p=>state(p)))
+  assert.equal(taken.filter(s=>s.animal==='8').length,1)
+  const owner=taken.findIndex(s=>s.animal==='8')
+  assert(!taken[1-owner].buttons.includes('選棕熊'))
+  await click(pair[owner],'選棕熊')
+  await Promise.all(group.map(p=>wait(p,{picked:0,button:'選棕熊'})))
+  await click(host,'選粉豬')
+  await wait(guests[0],{picked:1})
+  assert(!(await state(guests[0])).buttons.includes('選粉豬'))
+  await click(host,'選紅兔')
+  await wait(guests[0],{button:'選粉豬'})
+  assert(!(await state(host)).buttons.includes('開始'))
+  await Promise.all(guests.map((p,i)=>click(p,'選'+teams[Number(roster[i+1].seat)-1])))
+  await Promise.all(group.map((p,i)=>wait(p,{animal:choices[Number(roster[i].seat)-1],picked:count})))
+  await wait(host,{button:'開始'})
+  console.log('選角不重複、放回、換角、全員選好後才可開始通過')
   await photo(host,'waiting')
   await photo(guests[0],'waiting-phone')
   await click(host,'開始')
   const boards=await Promise.all(group.map(p=>field(p,count)))
+  if (process.argv.includes('--expire')) {
+    assert.equal(count,2)
+    const started=Date.now()
+    await guests[0].close()
+    await host.waitForTimeout(12000)
+    assert.equal((await state(host)).members,'2')
+    await host.waitForFunction(()=>document.querySelector('#access').dataset.page==='Winner',null,{timeout:110000})
+    assert.equal((await state(host)).winner,'1')
+    assert(Date.now()-started>=44000)
+    await click(host,'關閉房間')
+    await wait(host,{page:'Home'})
+    console.log('非主動關閉分頁，保留座位、逾時釋出與勝負結算通過')
+    assert.deepEqual(errors,[])
+    return
+  }
+  if (idle || reconnect) {
+    const guest=guests[0]
+    const sameRoom=async()=> {
+      for(const [i,p] of group.entries()) {
+        await wait(p,{page:'Game',code,members:count,seat:roster[i].seat,animal:choices[Number(roster[i].seat)-1],round:boards[i].round,reconnecting:false})
+      }
+      // 不能只比對舊畫面，確認房主的更新仍持續傳入。
+      const current=(await state(guest)).buttons[1]
+      await guest.waitForFunction(before=>document.querySelector('#access').children[1]?.ariaLabel!==before,
+        current,{timeout:16000})
+    }
+    if (idle) {
+      await suspend(guest,8000)
+      await sameRoom()
+      await Promise.all([suspend(host,8500,true),guest.waitForSelector('#access[data-reconnecting="true"]',{state:'attached',timeout:15000})])
+      await sameRoom()
+      console.log('加入者與房主分別待機、顯示重連、原座位恢復與同步通過')
+    }
+    if (reconnect) {
+      const player=process.argv.includes('--host')?host:guest
+      assert(await player.evaluate(()=>window.interruptGameConnection())>0)
+      await new Promise(resolve=>setTimeout(resolve,6000))
+      await sameRoom()
+      console.log('中斷連線後自動回到同一局通過')
+    }
+  }
   for(const s of boards){
     assert.deepEqual(s.buttons.slice(1,count+1).map(x=>x.split(' ')[0]),teams.slice(0,count))
   }
@@ -157,10 +267,10 @@ async function test(browser){
   await send(host,0,boards[0].buttons.length-2)
   assert(Number((await state(host)).cooldown)>0,'房主派兵冷卻')
   await photo(host,'moving')
-  await Promise.all(group.map(p=>p.waitForFunction(([n,animal])=>{
+  await Promise.all(group.map(p=>p.waitForFunction(([n,animal,hostAnimal])=>{
     const b=document.querySelector('#access').children
-    return b[b.length-1].ariaLabel.startsWith('藍貓') && b[n+2].ariaLabel.startsWith(animal)
-  },[count,teams[seat-1]],{timeout:40000})))
+    return b[b.length-1].ariaLabel.startsWith(hostAnimal) && b[n+2].ariaLabel.startsWith(animal)
+  },[count,teams[seat-1],teams[0]],{timeout:40000})))
   console.log('房主與加入者雙向派兵、所有畫面同步易手通過')
   if(count>2) {
     await Promise.all(guests.slice(1).map(async p=>{
@@ -179,7 +289,7 @@ async function test(browser){
     const targets=bases.map((b,i)=>b.startsWith(teams[seat-1])?i:-1).filter(i=>i>=0)
     if(targets.length){
       for(const [index,b] of bases.entries()){
-        if(b.startsWith('藍貓') && parseInt(b.split(' ')[1])>5)
+        if(b.startsWith(teams[0]) && parseInt(b.split(' ')[1])>5)
           await send(host,index,targets[0])
       }
     }
@@ -190,7 +300,8 @@ async function test(browser){
   assert.equal(winner.winner,'1')
   await photo(host,'winner')
   await click(host,'回房間')
-  await wait(guests[0],{page:'Waiting',members:2})
+  await wait(guests[0],{page:'Waiting',members:2,animal:choices[seat-1],picked:2})
+  await wait(host,{button:'開始',animal:2})
   await click(host,'開始')
   await wait(guests[0],{page:'Game',round:2})
   await field(host,2)
@@ -207,7 +318,8 @@ async function test(browser){
     await click(host,'回房間')
     await wait(host,{page:'Waiting',members:1})
     await join(guests[0],code)
-    await wait(host,{page:'Waiting',members:2})
+    await wait(host,{page:'Waiting',members:2,picked:1,button:'選藍貓'})
+    assert(!(await state(host)).buttons.includes('開始'))
   }
   await click(host,'關閉房間')
   await wait(host,{page:'Home'})
@@ -223,7 +335,14 @@ async function test(browser){
     await wait(guest,{page:'Home'})
     console.log('離開後重加、房主關房與重新連線通過')
   }
+  if(idle) {
+    assert(await host.evaluate(()=>!wakeLock))
+    assert(await guests[0].evaluate(()=>!wakeLock))
+    console.log('房主及加入者離開後解除防休眠通過')
+  }
   await click(host,'單機')
+  await wait(host,{page:'Animals',animal:1})
+  await click(host,'開始')
   await wait(host,{page:'Game',level:1,stars:0,seat:0,started:false})
   console.log('勝負同步、同房再開、依剩餘兩人重排、離開與單機進度隔離通過')
   assert.deepEqual(errors,[])

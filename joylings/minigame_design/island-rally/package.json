@@ -1,7 +1,7 @@
 {
   "name": "island-rally",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "scripts": {
     "setup:unity": "node scripts/setup.cjs",
     "art": "node scripts/art.cjs",
@@ -10,7 +10,8 @@
     "start": "node scripts/serve.cjs",
     "test": "dotnet run --project tests/BattleTests.csproj -c Release",
     "test:web": "node tests/web.cjs",
-    "test:online": "node tests/online.cjs"
+    "test:online": "node tests/online.cjs",
+    "test:wake": "node tests/wake.cjs"
   },
   "devDependencies": { "playwright": "1.56.1" }
 }

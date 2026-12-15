@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小戰略 · 五款美術提案</title>
+<style>
+* {box-sizing: border-box}
+body {margin:0; background:#f6f5f0; color:#172f3e; font: 18px/1.5 "Microsoft JhengHei",system-ui,sans-serif}
+main {width:min(1550px,94%); margin:auto; padding:clamp(16px,3vh,38px) 0}
+header, .identity, nav, h2, .pager {display:flex; align-items:center}
+header {justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:clamp(16px,3vh,38px)}
+.identity {gap:14px}
+svg {flex:none}
+h1 {line-height:1; font-size:clamp(26px,2.4vw,40px); font-weight:900; letter-spacing:.035em; margin:0}
+small {font-size:17px; color:#53646d; font-weight:700}
+nav {background:#e7e8e2; padding:4px; border-radius:30px}
+button {cursor:pointer; font:inherit; font-weight:700; color:inherit; background:none; border:0; padding:0; min-height:48px}
+button:focus-visible, a:focus-visible {outline:3px solid #1465db; outline-offset:3px}
+nav button {padding:0 clamp(12px,1.5vw,28px); border-radius:25px}
+nav button[aria-pressed=true], .back {background:#172f3e; color:white}
+nav button:not([aria-pressed=true]):hover {background:#f6f5f0}
+#gallery {display:grid;grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(12px,1.45vw,26px);
+ max-width:min(100%,186vh); margin:5vh auto 0}
+.choice {display:flex; flex-direction:column; text-align:left; gap:16px; border-radius:18px}
+.crop {position:relative; display:block; width:100%; border-radius:clamp(9px,1.4vw,24px); overflow:hidden;
+ box-shadow:0 1px 3px #172f3e33,0 8px 16px #172f3e12; transition:transform .2s}
+.choice:hover .crop {transform:translateY(-6px)}
+.crop img {position:absolute;display:block}
+.caption {display:flex; flex-direction:column; gap:3px; padding:0 2px}
+.name {font-weight:900; font-size:clamp(18px,1.55vw,26px); display:flex; gap:10px; align-items:center; line-height:1.3}
+.num {font:700 16px/1.8 ui-monospace,monospace; border-bottom:3px solid var(--accent); margin-right:2px}
+.caption small {font-size:16px; font-weight:500; padding-top:3px}
+.name::after {content:"↗"; margin-left:auto; font-size:19px; color:#52636d}
+.note {border-top:1px solid #d1d5ce; padding:16px 0 0; margin:4vh auto 0;
+ max-width:min(100%,186vh); font-size:16px; color:#53646d}
+a {color:inherit; text-decoration-thickness:1px; text-underline-offset:4px}
+#detail {text-align:center; margin:auto}
+#detail>img {display:block; width:min(100%, calc((100dvh - 218px) * 1.5)); min-width:min(100%,600px); height:auto;
+ margin:auto; border-radius:18px; box-shadow:0 3px 15px #172f3e18}
+.back {border-radius:32px;padding:0 21px}
+.pager {justify-content:center; gap:30px; margin-top:16px}
+.pager button {width:52px; height:52px; background:white; border:1px solid #c8cecc; border-radius:50%; font-size:25px}
+.pager button:hover {background:#172f3e; color:white}
+h2 {margin:0; justify-content:center; gap:12px; font-size:22px}
+#about {margin:5px 0 0; color:#53646d}
+[hidden] {display:none!important}
+@media (max-width:1050px) {
+ .name::after {display:none}
+ .name {gap:6px}
+ .caption small {font-size:16px}
+}
+@media (max-width:880px) {
+ #gallery {grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:0; row-gap:30px}
+ .identity {gap:9px}
+}
+@media (max-width:640px) {
+ main {width:92%}
+ nav {width:100%}
+ nav button {flex:1; padding:0 5px}
+ #gallery {grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:24px}
+ .choice {gap:10px}
+ .caption small {display:none}
+ .identity small {font-size:16px}
+ .name {flex-wrap:wrap}
+ .pager {gap:14px}
+ .back {padding:0 12px; font-size:17px}
+ h2 {font-size:20px}
+ .pager button {width:48px; height:48px}
+ #detail>img {border-radius:8px}
+ #about {font-size:17px}
+}
+@media (prefers-reduced-motion:reduce) {.crop {transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="identity">
+      <svg viewBox="0 0 44 44" width="42" height="42" aria-hidden="true">
+        <rect fill="#152e40" width="44" height="44" rx="13"/>
+        <path fill="#ffcd45" d="M22 3 26 17 41 22 26 26 22 41 18 26 3 22 18 17Z" transform="rotate(18 22 22)"/>
+        <circle cx="22" cy="22" r="3.5" fill="#152e40"/>
+      </svg>
+      <h1>小戰略</h1><small>美術提案</small>
+    </div>
+    <nav aria-label="比較畫面"><button>主畫面</button><button>對戰地圖</button><button>動物造型</button></nav>
+    <button class="back" hidden>← 五款比較</button>
+  </header>
+  <div id="gallery"></div>
+  <div class="note">點任一款看完整設計圖。圖中的地盤和兵力僅供預覽，遊戲規則維持不變。</div>
+  <section id="detail" hidden aria-label="完整設計圖">
+    <img id="art" alt="">
+    <div class="pager">
+      <button id="prev" aria-label="上一款">←</button>
+      <h2 aria-live="polite"><span class="num"></span><span id="title"></span></h2>
+      <button id="next" aria-label="下一款">→</button>
+    </div>
+    <p id="about"></p>
+    <a id="full" target="_blank" rel="noopener">開啟原圖</a>
+  </section>
+</main>
+<script>
+const designs = [
+  ['海風探險隊','航海漫畫','#c33d20','藍領巾、望遠鏡和舊海圖，讓貓船長帶隊出航。','01-coast.png',[20,34,510,960],[541,34,510,961],[1056,115,480,800]],
+  ['街頭競技場','街頭貼紙','#f57813','反戴球帽與大耳機，搭配厚黑框、漫畫網點和斜切按鈕。','02-street.png',[19,39,501,952],[538,39,499,953],[1044,94,492,804]],
+  ['紙雕山林','立體剪紙','#408167','層疊紙張刻出山谷，動物用俐落的折角和剪影區分。','03-forest.png',[17,39,504,945],[533,38,510,946],[1052,75,484,821]],
+  ['星軌遠征','科幻動畫','#5d67fc','飛行員、領航員與工程師各有裝備，發光邊界勾出地盤。','04-orbit.png',[13,40,513,942],[539,40,497,942],[1050,77,486,792]],
+  ['浮島公仔','立體模型','#077773','把動物做成收藏公仔，地盤像可以親手拿起的桌遊拼塊。','05-clay.png',[27,33,493,953],[533,33,496,953],[1040,81,496,819]]
+]
+const $ = selector=>document.querySelector(selector)
+const tabs=Array.from(document.querySelectorAll('nav button'))
+const gallery=$('#gallery'), detail=$('#detail')
+let selected=0, mode=0
+const number=i=>'0'+(i+1)
+function compare(n) {
+  mode=n
+  tabs.forEach((tab,i)=>tab.setAttribute('aria-pressed',String(i===n)))
+  gallery.replaceChildren(...designs.map(([name,style,color,about,file,...views],i)=>{
+    const [x,y,w,h]=views[n]
+    const card=document.createElement('button')
+    card.className='choice'
+    card.style.setProperty('--accent',color)
+    const frame=document.createElement('span')
+    frame.className='crop'
+    frame.style.aspectRatio=n===2?'3 / 5':'10 / 19'
+    const image=new Image()
+    image.src=file
+    image.alt=name+'的'+tabs[n].textContent
+    image.style.cssText='left:'+(-100*x/w)+'%;top:'+(-100*y/h)+'%;width:'+(153600/w)+'%;height:'+(102400/h)+'%'
+    frame.append(image)
+    card.append(frame)
+    card.insertAdjacentHTML('beforeend','<span class="caption"><span class="name"><span class="num">'+number(i)+'</span>'+name+'</span><small>'+style+'</small></span>')
+    card.onclick=()=>show(i)
+    return card
+  }))
+}
+function show(i) {
+  selected=(i+designs.length)%designs.length
+  const [name,style,color,about,file]=designs[selected]
+  $('#art').src=file
+  $('#art').alt=name+'的主畫面、對戰地圖與動物造型'
+  $('#title').textContent=name
+  $('#about').textContent=about
+  $('#full').href=file
+  $('h2 .num').textContent=number(selected)
+  $('h2').style.setProperty('--accent',color)
+  if(detail.hidden) {
+    gallery.hidden=$('nav').hidden=$('.note').hidden=true
+    detail.hidden=$('.back').hidden=false
+    window.scrollTo(0,0)
+    $('.back').focus({preventScroll:true})
+  }
+}
+function back() {
+  detail.hidden=$('.back').hidden=true
+  gallery.hidden=$('nav').hidden=$('.note').hidden=false
+  gallery.children[selected].focus()
+}
+tabs.forEach((tab,i)=>tab.onclick=()=>compare(i))
+$('#prev').onclick=()=>show(selected-1)
+$('#next').onclick=()=>show(selected+1)
+$('.back').onclick=back
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='Escape'&&!detail.hidden)back()
+  const step=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0
+  if(step)detail.hidden?compare((mode+step+3)%3):show(selected+step)
+})
+compare(0)
+</script>
+</body>
+</html>

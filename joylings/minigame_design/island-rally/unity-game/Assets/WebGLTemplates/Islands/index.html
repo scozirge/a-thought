@@ -3,37 +3,89 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#62d5e8">
+<meta name="theme-color" content="#fffaf0">
 <title>小戰略</title>
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box }
 body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none;
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-  background: #62d5e8; color: #153c5d; font: bold 20px/1.5 system-ui, sans-serif }
+  background: #fffaf0; color: #1c4d2c; font: bold 20px/1.5 system-ui, sans-serif }
 main { position: relative; width: 100%; height: 100%; overflow: hidden }
 #cooldown { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); pointer-events: none }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none }
-#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: radial-gradient(ellipse at center, #9cefe7, #49c1e5) }
-progress { width: 200px; height: 16px; accent-color: #185eb7 }
+#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: #fffaf0 }
+#load svg { width: 96px }
+#load progress { appearance: none; border: 0; border-radius: 8px; overflow: hidden; width: 180px; height: 9px; background: #f1ebdb; accent-color: #1c4d2c }
+#load progress::-webkit-progress-bar { background: #f1ebdb }
+#load progress::-webkit-progress-value { background: #1c4d2c; border-radius: 8px }
+#load progress::-moz-progress-bar { background: #1c4d2c; border-radius: 8px }
 h1 { margin: 0; font-size: 2rem; letter-spacing: .06em }
-button { font: inherit; min-height: 48px; color: inherit; background: white; border: 0; border-radius: 30px; padding: 0 20px }
+button { font: inherit; min-height: 48px; color: inherit; background: #ffcd67; border: 0; border-radius: 30px; padding: 0 20px }
 #access button { position: absolute; padding: 0; opacity: 0; pointer-events: none }
-#access button:focus-visible { opacity: 1; background: transparent; outline: 4px solid #133e5e; outline-offset: 1px }
+#access button:focus-visible { opacity: 1; background: transparent; outline: 4px solid #1c4d2c; outline-offset: 1px }
 </style>
 </head>
 <body>
 <main>
   <canvas tabindex="0" aria-label="小戰略" id="game"></canvas>
   <div id="access"></div>
+  <span id="connection" role="status" style="position:absolute;clip-path:inset(50%);pointer-events:none"></span>
   <progress id="cooldown" hidden aria-label="派兵冷卻" max="1" value="1"></progress>
 </main>
-<div id="load"><h1>小戰略</h1><progress max="1" value="0" aria-label="載入進度"></progress></div>
+<div id="load">
+  <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 54"><path fill="#ef7837" d="M2 49Q2 41 16 7L26 16 38 16 51 6Q61 33 62 49Q32 54 2 49"/><g fill="#1c4d2c"><path d="M24 19Q24 4 44 2Q42 21 24 19"/><path fill="none" stroke="#1c4d2c" stroke-width="2.7" stroke-linecap="round" d="M17 31Q22 25 27 29M38 29Q43 24 49 27M28 38Q33 43 36 35M9 38L14 39M8 45L14 43M53 36L58 35M53 41L58 43"/><circle cx="25" cy="30" r="2.7"/><circle cx="47" cy="28" r="2.7"/></g></svg>
+  <h1>小戰略</h1><progress max="1" value="0" aria-label="載入進度"></progress></div>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
 const loading = document.querySelector('#load'), canvas = document.querySelector('canvas')
+document.querySelector('link[rel=icon]').href = 'data:image/svg+xml,' + encodeURIComponent(loading.querySelector('svg').outerHTML)
 const access = document.querySelector('#access'), cooldown = document.querySelector('#cooldown')
+// 只在房內防止螢幕自動熄滅。裝置省電或未支援時，遊戲仍可正常進行。
+let inRoom = false, wakeLock = null, requesting = false, hiddenByPage = false
+const visibleRoom = () => inRoom && !document.hidden && !hiddenByPage
+async function updateWakeLock() {
+  if (!visibleRoom()) {
+    const old = wakeLock
+    wakeLock = null
+    if (old) await old.release().catch(() => {})
+    return
+  }
+  if (!navigator.wakeLock || requesting || wakeLock) return
+  requesting = true
+  try {
+    const lock = await navigator.wakeLock.request('screen')
+    if (!visibleRoom()) {
+      await lock.release()
+      return
+    }
+    wakeLock = lock
+    lock.addEventListener('release', () => {
+      if (wakeLock === lock) wakeLock = null
+    }, {once:true})
+  } catch {
+    // 瀏覽器可能拒絕請求，等下一次互動或回前景再試。
+  } finally {
+    requesting = false
+  }
+}
+function resumeRoom() {
+  updateWakeLock()
+  if (visibleRoom()) window.islandGame?.SendMessage('Island Rally','ResumeRoom')
+}
+document.addEventListener('pointerdown', () => { if (inRoom && !wakeLock) updateWakeLock() })
+window.addEventListener('online',resumeRoom)
+window.addEventListener('pagehide', () => { hiddenByPage = true; updateWakeLock() })
+window.addEventListener('pageshow', () => { hiddenByPage = false; resumeRoom() })
 window.drawControls = view => {
+  if (inRoom !== (view.seat > 0)) {
+    inRoom = view.seat > 0
+    updateWakeLock()
+  }
+  if (access.dataset.reconnecting !== String(view.reconnecting)) {
+    access.dataset.reconnecting = view.reconnecting
+    document.querySelector('#connection').textContent = view.reconnecting ? '重新連線中' : ''
+  }
   const ids = view.controls.map(c => c.id).join()
   if (ids !== access.dataset.ids) {
     access.dataset.ids = ids
@@ -61,12 +113,15 @@ window.drawControls = view => {
   cooldown.max = view.cooldownMax
   cooldown.value = view.cooldownMax - view.cooldown
   cooldown.setAttribute('aria-valuetext', view.cooldown ? '冷卻中' : '可以派兵')
-  for (const key of ['code', 'seat', 'members', 'round', 'winner', 'notice']) {
+  for (const key of ['code', 'seat', 'members', 'animal', 'picked', 'round', 'winner', 'notice']) {
     access.dataset[key] = view[key] ?? ''
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if(document.hidden) window.islandGame?.SendMessage('Island Rally','Blur')
+  if (document.hidden) {
+    updateWakeLock()
+    window.islandGame?.SendMessage('Island Rally','Blur')
+  } else resumeRoom()
 })
 function failed(error) {
   console.error(error)
@@ -76,7 +131,7 @@ createUnityInstance(canvas, {
   dataUrl: 'Build/{{{ DATA_FILENAME }}}',
   frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
   codeUrl: 'Build/{{{ CODE_FILENAME }}}',
-  companyName: 'AThought', productName: 'Island Rally', productVersion: '1.1.0',
+  companyName: 'AThought', productName: 'Island Rally', productVersion: '1.2.0',
   autoSyncPersistentDataPath: true,
   devicePixelRatio: Math.min(2, window.devicePixelRatio || 1)
 }, p => document.querySelector('#load progress').value = p).then(game => {

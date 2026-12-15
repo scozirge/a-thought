@@ -18,7 +18,7 @@ namespace Island.Editor
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 var camera = new GameObject("Sea").AddComponent<Camera>();
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(.36f, .8f, .9f);
+                camera.backgroundColor = SeaMap.Paper;
                 camera.gameObject.AddComponent<AudioListener>();
                 new GameObject("Island Rally").AddComponent<IslandGame>();
                 EditorSceneManager.SaveScene(scene, path);
@@ -26,7 +26,7 @@ namespace Island.Editor
             EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene(path,true)};
             PlayerSettings.companyName = "AThought";
             PlayerSettings.productName = "Island Rally";
-            PlayerSettings.bundleVersion = "1.1.0";
+            PlayerSettings.bundleVersion = "1.2.0";
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.runInBackground = true;
             PlayerSettings.colorSpace = ColorSpace.Gamma;
@@ -47,6 +47,13 @@ namespace Island.Editor
                 PlayerSettings.WebGL.template = "PROJECT:Islands";
                 PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
                 PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Release);
+            }
+            else
+            {
+                var cat = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Island/Editor/Cat.png");
+                if (!cat) throw new FileNotFoundException("找不到小貓圖示，請先執行 npm run art");
+                var sizes = PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application);
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, Array.ConvertAll(sizes, _ => cat), IconKind.Application);
             }
             var output = web ? "../Builds/UnityWeb" : "../Builds/Windows/IslandRally.exe";
             var report = BuildPipeline.BuildPlayer(new[]{path}, Path.GetFullPath(output), target, BuildOptions.None);

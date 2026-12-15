@@ -14,6 +14,35 @@ namespace Island
         public bool Waiting => Game == null;
         public bool Finished => Game != null && Game.Result == Result.Finished;
         int lineup, lastFrame;
+        readonly byte[] picks = new byte[Capacity+1];
+        public int PickRevision { get; private set; }
+        public int Animal(int seat) => Present(seat) ? picks[seat] : 0;
+        public int Owner(int animal)
+        {
+            if(animal<1 || animal>Capacity) return 0;
+            for(int seat=1;seat<=Capacity;seat++) if(picks[seat]==animal) return seat;
+            return 0;
+        }
+
+        public int Picked
+        {
+            get
+            {
+                int n=0;
+                for(int seat=1;seat<=Capacity;seat++) if(picks[seat]!=0) n++;
+                return n;
+            }
+        }
+
+        // 房主依抵達順序裁決，換選失敗時保留原本的動物。0 代表放回。
+        public bool Pick(int seat,int animal)
+        {
+            if(!Waiting || !Present(seat) || animal<0 || animal>Capacity ||
+                picks[seat]==animal || Owner(animal)!=0) return false;
+            picks[seat]=(byte)animal;
+            PickRevision++;
+            return true;
+        }
         readonly int[] inputs = new int[Capacity+1];
 
         static int Count(int mask)
@@ -40,16 +69,17 @@ namespace Island
         {
             if (!Present(seat) || seat==1) return;
             Members &= ~(1<<(seat-1));
+            picks[seat]=0;
             Game?.Withdraw(seat);
         }
 
         public bool Start()
         {
-            if (!Waiting || Size<2) return false;
+            if (!Waiting || Size<2 || Picked!=Size) return false;
             lineup=Members;
             Round++;
             Array.Clear(inputs,0,inputs.Length);
-            Game=new Battle(Map(lineup));
+            Game=new Battle(Map(lineup),picks);
             return true;
         }
 
@@ -136,6 +166,8 @@ namespace Island
             w.Write((byte)Members);
             w.Write(Round);
             w.Write((byte)(Waiting?0:lineup));
+            // 局中離房仍保留該局的圖像，回房後就釋放，不佔新玩家的動物。
+            for(int i=1;i<=Capacity;i++) w.Write((byte)(Waiting?picks[i]:Game.Animal(i)));
             if (Waiting) return buf.ToArray();
             w.Write(Game.Tick);
             w.Write((byte)(Finished ? Game.Winner : 255));
@@ -160,22 +192,34 @@ namespace Island
             return buf.ToArray();
         }
 
-        public int ReadFrame(byte[] bytes)
+        public int ReadFrame(byte[] bytes,bool resuming=false)
         {
-            if (bytes.Length<11) return 0;
+            const int header=11+Capacity;
+            if (bytes.Length<header) return 0;
             using var r=new BinaryReader(new MemoryStream(bytes));
             int serial=r.ReadInt32(),seat=r.ReadByte(),mask=r.ReadByte(),round=r.ReadInt32(),start=r.ReadByte();
             if (serial<=lastFrame || round<Round || seat<2 || seat>Capacity ||
                 (mask&1)==0 || (mask&(1<<(seat-1)))==0) return 0;
+            var choices=new byte[Capacity+1];
+            int used=0, roster=start==0?mask:start;
+            for(int i=1;i<=Capacity;i++)
+            {
+                byte animal=choices[i]=r.ReadByte();
+                bool occupied=(roster & (1<<(i-1)))!=0;
+                if(animal==0) { if(start!=0 && occupied) return 0; continue; }
+                if(!occupied || animal>Capacity || (used & (1<<animal))!=0) return 0;
+                used|=1<<animal;
+            }
             if (start==0)
             {
-                if (bytes.Length!=11) return 0;
+                if (bytes.Length!=header) return 0;
                 Game=null;
             }
             else
             {
-                if (Count(start)<2 || (mask&start)!=mask || bytes.Length<23) return 0;
-                Battle game=(Game==null || round!=Round || lineup!=start) ? new Battle(Map(start)) : Game;
+                if (Count(start)<2 || (mask&start)!=mask || bytes.Length<header+12) return 0;
+                Battle game=(Game==null || round!=Round || lineup!=start) ? new Battle(Map(start),choices) : Game;
+                for(int i=1;i<=Capacity;i++) if(game.Animal(i)!=choices[i]) return 0;
                 int tick=r.ReadInt32(),winner=r.ReadByte();
                 int acknowledged=r.ReadInt32(), remaining=r.ReadByte();
                 int first=(int)r.BaseStream.Position, end=first+game.Bases.Length*2;
@@ -187,7 +231,8 @@ namespace Island
                        bytes[p+2]>=game.Bases.Length || bytes[p+4]==0 || bytes[p+5]>Battle.Max) return 0;
                 game.SetClock(tick,winner==255?0:winner,winner!=255);
                 // 送出指令前產生的快照不能提早解除冷卻。
-                if(game!=Game || acknowledged>=inputs[seat])
+                // 重新接回時以房主的最後一筆為準，避免遺失的指令卡住冷卻。
+                if(resuming || game!=Game || acknowledged>=inputs[seat])
                 {
                     game.SetCooldown(seat,remaining);
                     inputs[seat]=acknowledged;
@@ -202,6 +247,11 @@ namespace Island
                     game.Waves.Add(wave);
                 }
                 Game=game;
+            }
+            for(int i=1;i<=Capacity;i++)
+            {
+                byte next=(mask & (1<<(i-1)))!=0 ? choices[i] : (byte)0;
+                if(picks[i]!=next) { picks[i]=next; PickRevision++; }
             }
             Members=mask;
             lineup=start;

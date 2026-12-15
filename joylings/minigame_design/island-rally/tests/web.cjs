@@ -1,6 +1,7 @@
 const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const path=require('node:path')
+const checkColors=require('./board-colors.cjs')
 const fs=require('node:fs')
 const base=process.env.ISLAND_URL || 'http://127.0.0.1:18139/'
 const out=path.resolve(__dirname,'../artifacts/test')
@@ -27,6 +28,10 @@ async function setup(browser,phone) {
     assert.deepEqual((await view()).buttons.map(b=>b.name),['單機','連線'])
     await snapshot(phone?'home-phone':'home')
     await hit(/^單機$/)
+    await match('Animals')
+    assert.equal((await view()).buttons.filter(b=>b.name.startsWith('選')).length,8)
+    await snapshot(phone?'animals-phone':'animals')
+    await hit(/^開始$/)
     await match('Game')
   }
   const snapshot=async name=>{await wait(180);await page.screenshot({path:path.join(out,name+'.png')})}
@@ -78,39 +83,6 @@ async function setup(browser,phone) {
   return {page,wait,ready,view,snapshot,match,tap,hit,drag}
 }
 
-// 觸控矩形正確也可能看見錯位的海岸。檢查實際像素，確認數字底座外圍有該隊的領土。
-async function checkColors(page,buttons) {
-  const png=await page.screenshot({scale:'css'})
-  const matches=await page.evaluate(async ({png,places})=>{
-    const bitmap=new Image()
-    bitmap.src='data:image/png;base64,'+png
-    await bitmap.decode()
-    const canvas=document.createElement('canvas')
-    canvas.width=bitmap.width
-    canvas.height=bitmap.height
-    const ctx=canvas.getContext('2d')
-    ctx.drawImage(bitmap,0,0)
-    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
-    return places.map(p=>{
-      let count=0
-      for(let i=0;i<20;i++){
-        const a=(i-2)*Math.PI/13
-        const x=Math.round(p.x+Math.cos(a)*p.w*.57)
-        const y=Math.round(p.y+Math.sin(a)*p.w*.57)
-        const o=(x+y*canvas.width)*4
-        const r=pixels[o],g=pixels[o+1],b=pixels[o+2]
-        if(p.name.startsWith('空地') ? r>218 && g>170 && b<205 :
-          p.name.startsWith('藍貓') ? b>221 && r<135 && b>g+31 :
-          p.name.startsWith('紅兔') ? r>231 && g<170 && b<155 :
-          p.name.startsWith('紫貓熊') ? b>218 && r>140 && g<180 :
-          r>220 && g>120 && b<110) count++
-      }
-      return count
-    })
-  },{png:png.toString('base64'),places:buttons.slice(3)})
-  assert(matches.every(n=>n>=3),'地圖和據點錯位 '+JSON.stringify([page.viewportSize(),matches]))
-}
-
 async function desktop(browser) {
   const {page,wait,ready,view,snapshot,match,tap,hit,drag}=await setup(browser,false)
   await snapshot('first')
@@ -131,7 +103,7 @@ async function desktop(browser) {
   await drag(first.buttons[3],first.buttons[4])
   assert.equal((await view()).started,'true')
   assert(Number((await view()).cooldown)>0)
-  await snapshot('moving')
+  // 先暫停再截圖，避免大量連線測試時截圖耗時超過一秒冷卻。
   await hit(/暫停/)
   await match('Pause')
   const frozen=(await view()).cooldown
@@ -148,6 +120,8 @@ async function desktop(browser) {
   await hit(/^主畫面$/)
   await match('Home')
   await hit(/^單機$/)
+  await match('Animals')
+  await hit(/^開始$/)
   await match('Game',1)
   await hit(/暫停/)
   await match('Pause')
@@ -169,7 +143,7 @@ async function desktop(browser) {
     const {buttons}=await view()
     assert.equal(buttons.length,3+[4,5,6,7,8,9,10,11,12,14][level-1])
     assert.equal(buttons.filter(b=>b.name.startsWith('藍貓')).length,1)
-    await checkColors(page,buttons)
+    await checkColors(page,buttons.slice(3))
     await snapshot('stage-'+level)
     if(level===10) {
       await drag(buttons[3],buttons[12])
@@ -182,6 +156,7 @@ async function desktop(browser) {
     } else if(level>1){
       await drag(buttons[3],buttons[4])
       assert.equal((await view()).started,'true', '關卡 '+level)
+      if(level===2) await snapshot('moving')
     }
   }
   console.log('滑鼠選取、取消、暫停、重來、失敗後重試、10 關選單與派兵通過')
@@ -210,6 +185,52 @@ async function desktop(browser) {
   await match('Game',2)
   assert.equal((await view()).stars,'1')
   console.log('通關、下一關與重新載入後記錄通過')
+  await page.close()
+}
+
+async function animals(browser) {
+  const {page,view,match,hit,drag,snapshot,wait}=await setup(browser,false)
+  const names=['藍貓','紅兔','紫貓熊','橘獅','綠蛙','粉豬','青企鵝','棕熊']
+  for(const [i,name] of names.entries()){
+    await hit(/^暫停$/)
+    await hit(/^主畫面$/)
+    await hit(/^單機$/)
+    await match('Animals')
+    await hit(new RegExp('^選'+name+'$'))
+    assert.equal((await view()).animal,String(i+1))
+    if(i===1) await snapshot('animals-rabbit')
+    await hit(/^開始$/)
+    await match('Game')
+    const game=await view()
+    assert(game.buttons[3].name.startsWith(name))
+    assert(!game.buttons[6].name.startsWith(name))
+    await checkColors(page,game.buttons.slice(3))
+    if(i===1) await snapshot('rabbit-tutorial')
+    await drag(game.buttons[3],game.buttons[6])
+    assert(Number((await view()).cooldown)>0)
+    await page.screenshot({path:path.join(out,'badge-'+(i+1)+'.png')})
+    if(i===1) {
+      await snapshot('clock-turn')
+      await wait(810)
+      assert.equal((await view()).cooldown,'0')
+      await snapshot('clock-ready')
+    }
+    await hit(/^重來$/)
+    assert((await view()).buttons[3].name.startsWith(name))
+  }
+  await page.reload()
+  await match('Home')
+  await hit(/^單機$/)
+  await match('Animals')
+  assert.equal((await view()).animal,'8')
+  await hit(/^開始$/)
+  await hit(/選關/)
+  await hit(/^第10關/)
+  await match('Game',10)
+  const final=await view()
+  assert(final.buttons[3].name.startsWith('棕熊'))
+  await checkColors(page,final.buttons.slice(3))
+  console.log('八種單機動物、地盤配色、派兵、冷卻、重來、換關和儲存選擇通過')
   await page.close()
 }
 
@@ -243,7 +264,7 @@ async function phone(browser) {
       if (i>=3) for (const other of buttons.slice(3,i))
         assert(Math.hypot(other.x-b.x,other.y-b.y)>=b.w*.94,'數字重疊 '+width)
     })
-    await checkColors(page,buttons)
+    await checkColors(page,buttons.slice(3))
     await snapshot('touch-'+width+'x'+height)
     await hit(/選關/)
     await match('Levels')
@@ -293,13 +314,19 @@ async function fit(browser) {
     await check()
     await snapshot('fit-home-'+w+'x'+h)
   }
-  await click(/^單機$/,'Game')
+  await click(/^單機$/,'Animals')
+  for(const [width,height] of sizes){
+    await resize(width,height)
+    await check()
+    if(width===320 || width===480) await snapshot('animals-'+width+'x'+height)
+  }
+  await click(/^開始$/,'Game')
   await click(/選關/,'Levels')
   await click(/^第10關/,'Game')
   for(const [width,height] of sizes){
     await resize(width,height)
     await check()
-    await checkColors(page,(await view()).buttons)
+    await checkColors(page,(await view()).buttons.slice(3))
     await snapshot('fit-game-'+width+'x'+height)
     await click(/選關/,'Levels')
     await check()
@@ -313,7 +340,7 @@ async function fit(browser) {
   await page.evaluate(()=>{document.body.style.padding='6px 44px 21px 44px'})
   await page.waitForFunction(()=>document.querySelector('canvas').width===724)
   await wait(350)
-  await checkColors(page,(await view()).buttons)
+  await checkColors(page,(await view()).buttons.slice(3))
   await snapshot('fit-safe-area')
   await page.mouse.click((await view()).buttons[3].x,(await view()).buttons[3].y,{delay:90})
   await wait(200)
@@ -326,6 +353,7 @@ async function fit(browser) {
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome',args:['--enable-unsafe-swiftshader']})
   try {
     if(process.argv[2]==='fit') await fit(browser)
+    else if(process.argv[2]==='animals') await animals(browser)
     else {
       if(process.argv[2]!=='phone') await desktop(browser)
       if(process.argv[2]!=='desktop') await phone(browser)

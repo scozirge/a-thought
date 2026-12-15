@@ -5,24 +5,25 @@ namespace Island
     public sealed partial class IslandGame
     {
         const int Home=-7, Solo=-8, Online=-9, Create=-10, BeginRound=-11, Leave=-12, Confirm=-13,
-            Rematch=-14, More=-15, Join=1000;
+            Rematch=-14, More=-15, StartSolo=-16, PickAnimal=200, Join=1000;
         IslandLink link;
         int listPage;
         int MySeat => battle.Online ? link.Seat : 1;
-        static readonly Color Teal = new Color32(0,135,124,255);
-        static readonly Color Pale = new Color32(220,242,252,255);
-        static readonly Color Coral = new Color32(222,68,76,255);
-        bool Wide => (h<430 && w>h*1.2f) || w>h*1.95f;
-        float Banner => Wide ? Mathf.Min(w/700,h/300,1.6f*ui) :
-            Mathf.Min(w/342,h/436,(h-140)/260,1.4f*ui);
-        float HomeOffset => Mathf.Min(w*.24f,178*Banner);
-        float HomeButtonHeight => Mathf.Max(50,64*Banner);
-        float CardWidth => Mathf.Min(394*ui,w-18);
-        float CardHeight => Mathf.Min(393*ui,h-18);
+        // 橫螢幕將合照排在左邊，直螢幕依序排列標題、合照、兩個按鈕。
+        bool Wide => w>=h*1.15f;
+        float Banner => Wide ? Mathf.Min(w/744,h/404) : Mathf.Min(w/350,h/640,(h-132)/411);
+        float HomeButtonHeight => Mathf.Max(50,68*Banner);
+        float HomeTop => (h-411*Banner-2.25f*HomeButtonHeight)/2;
+        bool Picker => page==Page.Animals || page==Page.Waiting;
+        float CardWidth => Mathf.Min((Picker?466:394)*ui,w-18);
+        float CardHeight => Mathf.Min((Picker?422:393)*ui,h-18);
         float Row => Mathf.Min(68*ui,CardHeight/5.24f);
 
         void RoomChanged()
         {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            UpdateSleep(link.State==IslandLink.Phase.Joined);
+#endif
             if (link.State==IslandLink.Phase.Off)
             {
                 Show(Page.Home);
@@ -36,7 +37,9 @@ namespace Island
             }
             if (link.Match.Waiting)
             {
-                Show(Page.Waiting);
+                // 別人選角時保留手指正在按住的格子，放開時仍會重新檢查它是否可選。
+                if(page==Page.Waiting) Layout();
+                else Show(Page.Waiting);
                 return;
             }
             if (battle!=link.Match.Game)
@@ -66,7 +69,7 @@ namespace Island
 
         void UpdateRound(float elapsed)
         {
-            if(link.State!=IslandLink.Phase.Joined || link.Match.Game!=battle || link.Match.Finished) return;
+            if(link.State!=IslandLink.Phase.Joined || link.Recovering || link.Match.Game!=battle || link.Match.Finished) return;
             if(!link.Host)
             {
                 accumulator=Mathf.Min(.16f,accumulator+elapsed);
@@ -96,12 +99,25 @@ namespace Island
                 link.JoinRoom(id);
                 return true;
             }
-            if(id>Home || id<More) return false;
+            if(Picker && id>PickAnimal && id<=PickAnimal+Match.Capacity)
+            {
+                int animal=id-PickAnimal;
+                Play(tap);
+                if(page==Page.Animals) { soloAnimal=animal; dirty=true; }
+                else link.PickAnimal(link.Match.Animal(link.Seat)==animal?0:animal);
+                return true;
+            }
+            if(id>Home || id<StartSolo) return false;
             Play(tap);
             switch (id)
             {
                 case Home: link.Leave(); break;
-                case Solo: Load(Mathf.Clamp(PlayerPrefs.GetInt(LevelKey,0),0,Campaign.All.Length-1),false); break;
+                case Solo: Show(Page.Animals); break;
+                case StartSolo:
+                    PlayerPrefs.SetInt(AnimalKey,soloAnimal);
+                    PlayerPrefs.Save();
+                    Load(Mathf.Clamp(PlayerPrefs.GetInt(LevelKey,0),0,Campaign.All.Length-1),false);
+                    break;
                 case Online: link.Browse(); break;
                 case Create: link.CreateRoom(); break;
                 case BeginRound: link.StartRound(); break;
@@ -118,21 +134,30 @@ namespace Island
             float x=w/2,y=h/2;
             if(page==Page.Home)
             {
-                float s=Banner, bw=Mathf.Min(237*Mathf.Max(s,.86f),w-40), bh=HomeButtonHeight;
-                if(Wide) { x+=HomeOffset; bw=Mathf.Min(bw,w*.428f); }
-                else y+=130*s;
-                Add(Solo,"單機",x,y-bh*.62f,bw,bh);
-                Add(Online,"連線",x,y+bh*.62f,bw,bh);
+                float s=Banner,bh=HomeButtonHeight;
+                float bw=Mathf.Min(Mathf.Max(182,270*s),w*(Wide?.43f:.9f));
+                if(Wide) x+=188*s;
+                y=Wide ? h/2+bh*.35f : HomeTop+411*s+bh/2;
+                Add(Solo,"單機",x,y,bw,bh);
+                Add(Online,"連線",x,y+bh*1.25f,bw,bh);
                 return true;
             }
-            if(page==Page.Rooms || page==Page.Waiting)
+            if(page==Page.Rooms || Picker)
             {
                 float bh=Row, topY=y-CardHeight/2+bh*.60f;
                 float last=y+CardHeight/2-bh*.64f;
                 Add(Home,page==Page.Waiting?(link.Host?"關閉房間":"離開房間"):"主畫面",x-CardWidth/2+bh*.64f,topY,52*ui,52*ui);
-                if(page==Page.Waiting)
+                if(Picker)
                 {
-                    if(link.Host && link.Match.Size>=2) Add(BeginRound,"開始",x,last,CardWidth*.63f,bh*.9f);
+                    bool solo=page==Page.Animals;
+                    for(int animal=1;animal<=Match.Capacity;animal++)
+                    {
+                        int owner=solo?0:link.Match.Owner(animal);
+                        if(!solo && (link.Recovering || (owner!=0 && owner!=link.Seat))) continue;
+                        var b=AnimalBox(animal);
+                        Add(PickAnimal+animal,"選"+TeamLabel[animal],b.center.x,b.center.y,b.width,b.height);
+                    }
+                    if(solo || link.CanStart) Add(solo?StartSolo:BeginRound,"開始",x,last,CardWidth*.63f,bh*.9f);
                     return true;
                 }
                 if(link.State==IslandLink.Phase.Rooms)
@@ -168,40 +193,33 @@ namespace Island
         {
             Rect b=c.Bounds;
             if(pressed==c.id) b.y+=3*ui;
-            Panel(b,b.height/2,color,pressed!=c.id);
+            Shape("pill",b,color);
             var p=b.center;
-            float size=b.height*.43f;
+            float size=Mathf.Min(b.height*.45f,b.width/(label.Length+(icon==null?1:2.5f)));
+            Color text=color==Ink ? Color.white : Ink;
             if(icon!=null)
             {
-                Sprite(icon,p.x-size*1.48f,p.y,size*1.2f,Color.white);
+                Sprite(icon,p.x-size*1.51f,p.y,size*1.2f,text);
                 p.x+=size*.68f;
             }
-            Label(label,p.x,p.y,size,Color.white);
+            Label(label,p.x,p.y,size,text);
         }
 
         void DrawHome()
         {
-            float s=Banner,x=w/2-(Wide?HomeOffset:0);
-            float y=h/2+(Wide?62*s:60*s-1.12f*HomeButtonHeight);
-            Sprite("islet",x,y,330*s,Color.white);
-            Sprite("palm",x-112*s,y-47*s,101*s,Color.white);
-            Sprite("palm",x+118*s,y-38*s,81*s,Color.white);
-            Sprite("bush",x+113*s,y+1*s,68*s,Color.white);
-            Sprite("stone",x-112*s,y+9*s,45*s,Color.white);
-            for(int i=0;i<3;i++)
+            float s=Banner;
+            if(Wide)
             {
-                int animal=i==0?3:i==1?2:1;
-                float bob=2*Mathf.Sin(2.7f*clock+i*2);
-                Sprite(Animals[animal],x+(i==0?-84:i==1?84:0)*s,y+(bob-(i==2?42:31))*s,(i==2?124:89)*s,Color.white);
+                Sprite("grove",w/2-161*s,h/2,344*s,Color.white);
+                Sprite("title",w/2+188*s,h/2-1.32f*HomeButtonHeight,282*s,Color.white);
             }
-            float title=y-151*s;
-            Label("小戰略",x,title+5*s,64*s,new Color32(12,112,169,255));
-            for(int i=0;i<10;i++) Label("小戰略",x+Mathf.Cos(i*.6283f)*3.9f*s,title+Mathf.Sin(i*.6283f)*3.9f*s,64*s,Color.white);
-            Label("小戰略",x,title,64*s,Ink);
-            Sprite("star",x-115*s,title-12*s,21*s,new Color32(255,215,75,255));
-            Sprite("star",x+114*s,title+6*s,23*s,new Color32(255,215,75,255));
-            Pill(controls[0],"單機",Blue,"solo");
-            Pill(controls[1],"連線",Teal,"group");
+            else
+            {
+                Sprite("title",w/2,HomeTop+60*s,280*s,Color.white);
+                Sprite("grove",w/2,HomeTop+252*s,298*s,Color.white);
+            }
+            Pill(controls[0],"單機",Ink,"solo");
+            Pill(controls[1],"連線",Sun,"group");
         }
 
         void Code(int code,float x,float y,float size)
@@ -209,50 +227,95 @@ namespace Island
             for(int i=3;i>=0;i--,code/=10) Sprite(Digits[code%10],x+(i-1.5f)*size*.66f,y,size*.76f,Ink);
         }
 
+        void WaitingDots(string message,float x,float y,float size)
+        {
+            Label(message,x-size*.62f,y,size,Ink);
+            for(int i=0;i<3;i++)
+            {
+                float t=.5f+.5f*Mathf.Sin(clock*5-i*1.1f);
+                Sprite("disc",x+size*(message.Length*.5f-.29f+i*.42f),y+size*(.15f-t*.22f),
+                    size*(.22f+.08f*t),Teal);
+            }
+        }
+
+        Rect AnimalBox(int animal)
+        {
+            int i=animal-1;
+            float dx=CardWidth*.237f,dy=(CardHeight-Row*2.38f)/2;
+            float size=Mathf.Min(dx*.91f,dy*.83f);
+            return Box(w/2+dx*(i%4-1.5f),h/2+dy*(i/4-.5f)-.08f*Row,size,size);
+        }
+
+        void DrawPicker(float top)
+        {
+            bool solo=page==Page.Animals;
+            float x=w/2;
+            if(solo) Label("選動物",x,top,30*ui,Ink);
+            else
+            {
+                Label("房號",x-52*ui,top,20*ui,Ink);
+                Code(link.Code,x+14*ui,top,30*ui);
+                float countX=x+CardWidth/2-40*ui;
+                Shape("pill",Box(countX,top,78*ui,37*ui),Ink);
+                Sprite("group",countX-22*ui,top,21*ui,Color.white);
+                Number(link.Match.Picked,countX-2*ui,top,21*ui,Color.white);
+                Sprite("slash",countX+11*ui,top,9*ui,Color.white);
+                Number(link.Match.Size,countX+24*ui,top,21*ui,Color.white);
+            }
+            for(int animal=1;animal<=Match.Capacity;animal++)
+            {
+                var b=AnimalBox(animal);
+                float cx=b.center.x,cy=b.center.y,size=b.width;
+                int owner=solo?0:link.Match.Owner(animal);
+                bool me=solo ? animal==soloAnimal : owner==link.Seat;
+                bool locked=owner!=0 && !me;
+                if(me) Sprite("ring",cx,cy,size*1.13f,Ink);
+                Sprite("disc",cx,cy,size,SeaMap.Team(animal));
+                float alpha=owner>0 && link.Away(owner)?.35f:locked?.64f:1;
+                Sprite(Animals[animal],cx,cy-size*.035f,size*(pressed==PickAnimal+animal?.78f:.88f),White(alpha));
+                if(owner==1) Sprite("star",cx+size*.36f,cy-size*.38f,size*.34f,Orange);
+                if(me)
+                {
+                    Shape("pill",Box(cx,cy+size*.46f,41*ui,27*ui),Ink);
+                    Label("你",cx,cy+size*.46f,19*ui,Color.white);
+                }
+                else if(locked)
+                {
+                    var corner=new Vector2(cx+size*.32f,cy+size*.32f);
+                    Sprite("disc",corner.x,corner.y,25*ui,Ink);
+                    Stamp("check",corner,16*ui);
+                }
+            }
+            if(solo || link.CanStart) Pill(controls[controls.Count-1],"開始",Ink,"play");
+            else
+            {
+                float bottom=h/2+CardHeight/2-Row*.64f;
+                if(link.Recovering) WaitingDots("連線中",x,bottom,22*ui);
+                else if(link.Match.Animal(link.Seat)==0) Label("選動物",x,bottom,25*ui,Ink);
+                else WaitingDots(link.Match.Size<2?"等人加入":link.Match.Picked<link.Match.Size?"等大家選好":
+                    link.Host?"連線中":"等房主開始",x,bottom,22*ui);
+            }
+        }
+
         bool DrawMenu()
         {
             if(page==Page.Home) { DrawHome(); return true; }
-            if(page!=Page.Rooms && page!=Page.Waiting) return false;
+            if(page!=Page.Rooms && !Picker) return false;
             float x=w/2,y=h/2,bh=Row;
-            Panel(Box(x,y,CardWidth,CardHeight),32*ui,White(.98f));
             var back=controls[0].Bounds.center;
             Stamp("home",back,29*ui);
-            if(page==Page.Waiting)
-            {
-                Label("房號",x-39*ui,back.y,21*ui,Ink);
-                Code(link.Code,x+31*ui,back.y,31*ui);
-                float dx=CardWidth*.22f,dy=(CardHeight-bh*2.5f)/2;
-                for(int i=0;i<Match.Capacity;i++)
-                {
-                    float cx=x+dx*(i%4-1.5f),cy=y+dy*(i/4-.5f)-.08f*bh;
-                    float size=Mathf.Min(dx*.94f,dy*.91f);
-                    bool me=i+1==link.Seat;
-                    Sprite("disc",cx,cy,size,me?Blue:Pale);
-                    if(link.Match.Present(i+1))
-                    {
-                        Sprite(Animals[i+1],cx,cy-size*.045f,size*.97f,Color.white);
-                        if(i==0) Sprite("star",cx+size*.37f,cy-size*.34f,size*.36f,new Color32(255,177,28,255));
-                        if(me)
-                        {
-                            Panel(Box(cx,cy+size*.414f,39*ui,24*ui),12*ui,Blue,false);
-                            Label("你",cx,cy+size*.414f,19*ui,Color.white);
-                        }
-                    }
-                }
-                if(controls.Count==2) Pill(controls[1],"開始",Blue,"play");
-                else Label(link.Host?"等人加入":"等房主開始",x,y+CardHeight/2-bh*.64f,23*ui,Ink);
-                return true;
-            }
+            if(Picker) { DrawPicker(back.y); return true; }
             Label("連線",x,back.y,29*ui,Ink);
             if(link.State!=IslandLink.Phase.Rooms)
             {
                 bool error=link.State==IslandLink.Phase.Error;
                 Sprite(Animals[2],x,y-31*ui+4*Mathf.Sin(clock*3),79*ui,Color.white);
-                Label(error?link.Notice:"連線中",x,y+34*ui,23*ui,Ink);
-                if(error) Pill(controls[1],"再試一次",Blue);
+                if(error) Label(link.Notice,x,y+34*ui,23*ui,Ink);
+                else WaitingDots("連線中",x,y+34*ui,23*ui);
+                if(error) Pill(controls[1],"再試一次",Ink);
                 return true;
             }
-            Pill(controls[1],"開房",Teal,"group");
+            Pill(controls[1],"開房",Sun,"group");
             if(link.Rooms.Length==0)
             {
                 Sprite(Animals[1],x,y+bh*.48f,1.28f*bh,Color.white);
@@ -264,13 +327,15 @@ namespace Island
                 var p=c.Bounds.center;
                 if(c.id==More)
                 {
-                    Button(c,true);
+                    Button(c);
                     Stamp("next",p,29*ui);
                     continue;
                 }
-                Panel(c.Bounds,bh/2,Pale,false);
-                Code(c.id,p.x-43*ui,p.y,bh*.46f);
-                Label("加入",p.x+56*ui,p.y,22*ui,Blue);
+                Shape("pill",c.Bounds,Pale);
+                Code(c.id,p.x-c.width*.19f,p.y,bh*.46f);
+                float joinX=p.x+c.width*.29f;
+                Shape("pill",Box(joinX,p.y,c.width*.37f,c.height-7*ui),Ink);
+                Label("加入",joinX,p.y,20*ui,Color.white);
             }
             return true;
         }
@@ -279,30 +344,34 @@ namespace Island
         {
             var leave=controls[0];
             var p=leave.Bounds.center;
-            Button(leave);
             Stamp("close",p,26*ui);
             bool alive=false;
             foreach(var b in battle.Bases) if(b.Team==MySeat) { alive=true; break; }
             if(!alive) foreach(var wave in battle.Waves) if(wave.Team==MySeat) { alive=true; break; }
             float left=w-leave.Bounds.xMax;
-            Panel(new Rect(left,leave.y,122*ui,leave.height),26*ui,Color.white);
-            Sprite(Animals[MySeat],left+28*ui,p.y-6*ui,40*ui,Color.white);
-            Label(alive?"你":"觀戰",left+80*ui,p.y-5*ui,22*ui,Ink);
-            if(alive) CooldownBar(left+61*ui,p.y+14*ui,84*ui);
+            if(link.Recovering)
+            {
+                Sprite(Animals[battle.Animal(MySeat)],left+29*ui,p.y,55*ui,Color.white);
+                WaitingDots("連線中",left+99*ui,p.y,21*ui);
+                return;
+            }
+            Sprite(Animals[battle.Animal(MySeat)],left+29*ui,p.y,60*ui,Color.white);
+            Label(alive?"你":"觀戰",left+(alive?80:94)*ui,p.y,23*ui,Ink);
+            if(alive) CooldownClock(p.y);
         }
 
         void RoundDialog()
         {
-            Panel(new Rect(0,0,w,h),0,new Color(.035f,.16f,.285f,.40f),false);
+            Panel(new Rect(0,0,w,h),0,Veil);
             float x=w/2,y=h/2;
-            Panel(Box(x,y,Mathf.Min(w-16,333*ui),232*ui),32*ui,White(.98f));
+            Panel(Box(x,y,Mathf.Min(w-16,333*ui),232*ui),32*ui,Paper);
             bool ask=page==Page.Exit;
-            int animal=ask?MySeat:battle.Winner;
-            if(animal>0) Sprite(Animals[animal],x,y-63*ui,92*ui,Color.white);
-            if(!ask && animal>0) Sprite("cup",x+53*ui,y-48*ui,49*ui,Color.white);
+            int animal=battle.Animal(ask?MySeat:battle.Winner);
+            if(animal>0) Sprite(Animals[animal],x-(ask?0:14)*ui,y-63*ui,92*ui,Color.white);
+            if(!ask && animal>0) Sprite("cup",x+49*ui,y-48*ui,49*ui,Color.white);
             Label(ask?(link.Host?"關閉房間嗎":"離開房間嗎"):animal==0?"平手":"贏了",x,y+2*ui,26*ui,Ink);
-            Pill(controls[0],"離開",ask?Coral:Teal);
-            if(controls.Count>1) Pill(controls[1],ask?"繼續":"回房間",Blue);
+            Pill(controls[0],"離開",ask?Peach:Sun);
+            if(controls.Count>1) Pill(controls[1],ask?"繼續":"回房間",Ink);
         }
     }
 }

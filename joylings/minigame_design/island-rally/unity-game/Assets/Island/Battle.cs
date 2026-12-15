@@ -35,7 +35,7 @@ namespace Island
     {
         public const int Hz = 20;
         public const int CooldownTicks = Hz;
-        public const int Blue = 1;
+        const int SoloPlayer = 1;
         public const int Max = 99;
         public readonly Stage Stage;
         public readonly Base[] Bases;
@@ -53,10 +53,20 @@ namespace Island
         readonly int[] readyAt;
         readonly int[] incoming;
 
-        public Battle(int level) : this(Campaign.All[level], level) {}
+        // 座位決定控制權、出生位置與難度。動物只決定頭像、隊色和行進徽章。
+        readonly byte[] animals;
+        public int Animal(int team) => animals[team];
 
-        internal Battle(Stage stage, int level = -1)
+        public Battle(int level,int animal=1) : this(Campaign.All[level],new byte[]{0,1,2,3,4,5,6,7,8},level)
         {
+            if(animal<1 || animal>=animals.Length) throw new ArgumentOutOfRangeException(nameof(animal));
+            animals[SoloPlayer]=(byte)animal;
+            animals[animal]=SoloPlayer;
+        }
+
+        internal Battle(Stage stage,byte[] choices,int level=-1)
+        {
+            animals=(byte[])choices.Clone();
             Level = level;
             Stage = stage;
             Started = Online;
@@ -105,7 +115,7 @@ namespace Island
             foreach (var b in Bases)
             {
                 if (b.Team == 0 || b.Count == Max) continue;
-                if (++b.Growth < (b.Team == Blue ? Hz : Stage.EnemyGrowth)) continue;
+                if (++b.Growth < (b.Team == SoloPlayer ? Hz : Stage.EnemyGrowth)) continue;
                 b.Growth = 0;
                 b.Count++;
             }
@@ -147,8 +157,8 @@ namespace Island
                 }
                 return;
             }
-            if ((alive & (1 << Blue)) == 0) Result = Result.Lost;
-            else if (alive == (1 << Blue)) Result = Result.Won;
+            if ((alive & (1 << SoloPlayer)) == 0) Result = Result.Lost;
+            else if (alive == (1 << SoloPlayer)) Result = Result.Won;
             else for (int team = 2; team <= Stage.Factions; team++)
             {
                 if (Tick < nextMove[team]) continue;

@@ -71,6 +71,41 @@ static class Checks
         return b;
     }
 
+    static void PickAll(Match m)
+    {
+        for(int i=1;i<=Match.Capacity;i++) if(m.Present(i)) Require(m.Pick(i,i),"各自選角");
+    }
+
+    static void Animals()
+    {
+        for(int animal=1;animal<=8;animal++)
+        {
+            var b=new Battle(9,animal);
+            Require(b.Animal(0)==0 && b.Animal(1)==animal,"單機選動物");
+            var pool=new HashSet<int>();
+            for(int i=1;i<=8;i++) Require(pool.Add(b.Animal(i)),"電腦不撞色");
+        }
+        var m=new Match();
+        var peer=new Match();
+        m.Join();
+        Require(!m.Start() && !m.Pick(0,3) && !m.Pick(3,1) && !m.Pick(2,9),"尚未選角和無效選角");
+        Require(m.Pick(2,8) && !m.Start() && !m.Pick(1,8) && m.Owner(8)==2,"同一隻只能先到者取得");
+        Require(m.Pick(1,2) && !m.Pick(2,2) && m.Animal(2)==8,"搶選失敗保留原動物");
+        Require(m.Pick(2,0) && !m.Start() && m.Owner(8)==0 && m.Pick(2,7),"可以放回重選");
+        var bytes=m.Frame(1,2);
+        bytes[12]=bytes[11];
+        Require(peer.ReadFrame(bytes)==0 && peer.Picked==0,"拒絕重複的選角快照");
+        Require(peer.ReadFrame(m.Frame(1,2))==2 && peer.Animal(1)==2 && peer.Animal(2)==7,"選角同步");
+        Require(m.Start() && !m.Pick(1,3) && m.Game.Animal(1)==2 && m.Game.Animal(2)==7,"開局鎖定動物");
+        Require(peer.ReadFrame(m.Frame(2,2),true)==2 && peer.Game.Animal(2)==7,"重連後保留動物");
+        Require(m.Order(2,1,1,1,2) && m.Game.Animal(m.Game.Waves[0].Team)==7,"移動徽章使用正確動物");
+        m.Leave(2);
+        m.Game.Step();
+        m.Return();
+        Require(m.Animal(1)==2 && m.Join()==2 && !m.Start() && m.Pick(2,7),"回房保留選擇並釋出離房者的動物");
+        Console.WriteLine("單機選角、搶選、換角、準備、連線同步、重連及離房釋放通過");
+    }
+
     static void Cooldown()
     {
         var b=new Battle(0);
@@ -88,6 +123,7 @@ static class Checks
         var host=new Match();
         var guest=new Match();
         host.Join();
+        PickAll(host);
         host.Start();
         host.Game.Bases[2].Team=2;
         Require(guest.ReadFrame(host.Frame(1,2))==2 && guest.PredictOrder(2,1,1,0),"加入者立即顯示冷卻");
@@ -102,7 +138,18 @@ static class Checks
         host.Game.Bases[2].Team=1;
         Require(!host.Order(2,1,3,2,0) && guest.ReadFrame(host.Frame(5,2))==2 &&
                 guest.Game.ReadyIn(2)==0,"派兵遭拒後解除預估冷卻");
-        Console.WriteLine("每隊獨立冷卻、重新派兵、房主核對及連線時間校正通過");
+        var freshHost=new Match();
+        freshHost.Join();
+        PickAll(freshHost);
+        freshHost.Start();
+        var client=new Match();
+        client.ReadFrame(freshHost.Frame(1,2));
+        Require(client.PredictOrder(2,1,1,0),"中斷前先顯示冷卻");
+        Require(client.ReadFrame(freshHost.Frame(2,2),true)==2 && client.Game.ReadyIn(2)==0 &&
+                client.Game.Waves.Count==0 && client.PredictOrder(2,2,1,0),"重連清掉未送達的派兵，不重播舊指令");
+        Require(freshHost.Order(2,1,2,1,0) && client.ReadFrame(freshHost.Frame(3,2),true)==2 &&
+                client.Game.ReadyIn(2)==Battle.Hz && client.Game.Waves.Count==1,"重連保留已送達的派兵及冷卻");
+        Console.WriteLine("每隊獨立冷卻、重新派兵、房主核對、斷線回復及連線時間校正通過");
     }
 
     static void Rooms()
@@ -111,10 +158,11 @@ static class Checks
         {
             var m=new Match();
             Require(m.Waiting && !m.Start(),"房主須等其他人");
-            for(int i=2;i<=size;i++) Require(m.Join()==i,"分配動物");
+            for(int i=2;i<=size;i++) Require(m.Join()==i,"分配座位");
             if(size==8) Require(m.Join()==0,"滿房");
             var guest=new Match();
             Require(guest.ReadFrame(m.Frame(1,size))==size && guest.Waiting && guest.Size==size,"房間快照");
+            PickAll(m);
             Require(m.Start() && m.Round==1 && m.Join()==0 && !m.Start(),"開局鎖定");
             var b=m.Game;
             Require(b.Started && b.Online && b.Bases.Length==size*3+3,"依人數配置據點");
@@ -178,6 +226,7 @@ static class Checks
         }
         var burst=new Match();
         for(int i=2;i<=8;i++) burst.Join();
+        PickAll(burst);
         burst.Start();
         for(int i=3;i<=8;i++) Require(burst.Order(i,1,1,i-1,0),"多人同時派兵");
         foreach(int seat in new[]{6,4,3,6,8,5,7,3,4,5,7,8}) burst.Leave(seat);
@@ -192,6 +241,7 @@ static class Checks
     public static void Main()
     {
         Rules();
+        Animals();
         Cooldown();
         Rooms();
         Require(Campaign.All.Length==10, "關卡數");

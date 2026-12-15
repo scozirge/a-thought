@@ -20,7 +20,8 @@ const config = path.join(photon, 'Fusion/Resources/NetworkProjectConfig.fusion')
 const fusion = JSON.parse(fs.readFileSync(config, 'utf8').replace(/^\uFEFF/, ''));
 fusion.Simulation.PlayerCount = 8;
 fusion.AllowClientServerModesInWebGL = true;
-fusion.Network.ConnectionTimeout = 60;
+// 失效連線應比遊戲保留的 45 秒座位提早釋出，滿房時原玩家才有空位接回。
+fusion.Network.ConnectionTimeout = 12;
 fs.writeFileSync(config, JSON.stringify(fusion,null,2)+'\n');
 const scene = 'Assets/Island/Play.unity';
 const meta = path.join(settings, '..', scene + '.meta');
