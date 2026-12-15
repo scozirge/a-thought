@@ -26,9 +26,9 @@ namespace Island.Editor
             EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene(path,true)};
             PlayerSettings.companyName = "AThought";
             PlayerSettings.productName = "Island Rally";
-            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.bundleVersion = "1.1.0";
             PlayerSettings.SplashScreen.show = false;
-            PlayerSettings.runInBackground = false;
+            PlayerSettings.runInBackground = true;
             PlayerSettings.colorSpace = ColorSpace.Gamma;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.resizableWindow = true;
@@ -43,7 +43,7 @@ namespace Island.Editor
                 PlayerSettings.WebGL.dataCaching = true;
                 PlayerSettings.WebGL.nameFilesAsHashes = true;
                 PlayerSettings.WebGL.initialMemorySize = 64;
-                PlayerSettings.WebGL.maximumMemorySize = 256;
+                PlayerSettings.WebGL.maximumMemorySize = 384;
                 PlayerSettings.WebGL.template = "PROJECT:Islands";
                 PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
                 PlayerSettings.SetIl2CppCompilerConfiguration(NamedBuildTarget.WebGL, Il2CppCompilerConfiguration.Release);

@@ -9,7 +9,7 @@ namespace Island
     {
         const string ProgressKey = "islands.stars.v1", LevelKey = "islands.next.v1", MuteKey = "islands.mute";
         const int Menu = -1, Restart = -2, Pause = -3, Close = -4, Sound = -5, Next = -6, Choose = 100;
-        enum Page { Game, Levels, Pause, Win, Loss }
+        enum Page { Home, Rooms, Waiting, Game, Levels, Pause, Win, Loss, Exit, Winner }
         Page page, returnPage;
         Battle battle;
         SeaMap map;
@@ -18,15 +18,15 @@ namespace Island
         bool holding, dragging, muted;
         Vector2 pointer, origin;
         int completed;
-        float w, h, density, scale, ui, token;
+        float w, h, density, scale, ui, token, marker;
         bool portrait;
-        Vector2 center;
+        Vector2 center, mapScale;
         readonly List<Control> controls = new List<Control>();
-        readonly Vector2[] spots = new Vector2[16];
+        Vector2[] spots = Array.Empty<Vector2>();
         AudioSource speaker;
         AudioClip go, win, loss, flip, tap;
         const int None = -1000;
-        static readonly string[] TeamLabel = { "空地", "藍星", "紅三角", "紫菱形", "橘方塊" };
+        static readonly string[] TeamLabel = { "空地", "藍貓", "紅兔", "紫貓熊", "橘獅", "綠蛙", "粉豬", "青企鵝", "棕熊" };
 
         [Serializable]
         public class Control
@@ -40,9 +40,9 @@ namespace Island
         [Serializable]
         public class View
         {
-            public int level, stars, choice;
+            public int level, stars, choice, code, seat, members, round, winner, cooldown, cooldownMax;
             public float width,height;
-            public string page;
+            public string page, notice;
             public bool started, muted;
             public List<Control> controls;
         }
@@ -51,15 +51,22 @@ namespace Island
         [DllImport("__Internal")] static extern float IslandRatio();
         [DllImport("__Internal")] static extern void IslandView(string json);
 #endif
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        // 保留原本的產品識別以沿用單機進度。
+        [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+        static extern bool SetWindowText(IntPtr handle,string title);
+        void Start()
+        {
+            using var process=System.Diagnostics.Process.GetCurrentProcess();
+            if(process.MainWindowHandle!=IntPtr.Zero) SetWindowText(process.MainWindowHandle,"小戰略");
+        }
+#endif
         void Awake()
         {
             Application.targetFrameRate = 60;
             Input.multiTouchEnabled = false;
 #if UNITY_WEBGL && !UNITY_EDITOR
             WebGLInput.captureAllKeyboardInput = false;
-            density = Mathf.Clamp(IslandRatio(),1,2);
-#else
-            density = 1;
 #endif
             speaker = gameObject.AddComponent<AudioSource>();
             tap = Notes(.075f, 580);
@@ -71,7 +78,11 @@ namespace Island
             map = new SeaMap();
             completed = PlayerPrefs.GetInt(ProgressKey,0);
             muted = PlayerPrefs.GetInt(MuteKey,0)!=0;
-            Load(Mathf.Clamp(PlayerPrefs.GetInt(LevelKey,0),0,Campaign.All.Length-1), false);
+            link=gameObject.AddComponent<IslandLink>();
+            link.Changed=RoomChanged;
+            link.Snapshot=SyncBoard;
+            battle=new Battle(0);
+            Show(Page.Home);
         }
 
         static AudioClip Notes(float seconds, params int[] hz)
@@ -121,28 +132,69 @@ namespace Island
             Layout();
         }
 
-        bool unfinished => page==Page.Game && battle.Started;
+        bool unfinished => page==Page.Game && !battle.Online && battle.Started;
+
+        static float DisplayDensity()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            float ratio=IslandRatio();
+#else
+            float ratio=1;
+#endif
+            // 極小的分割視窗保留完整操作區，畫面與觸控使用相同倍率。
+            return Mathf.Min(Mathf.Max(.125f,ratio),Mathf.Max(1,Mathf.Min(Screen.width,Screen.height))/300f);
+        }
+
+        Vector2 BoardPoint(Vector2 screen)
+        {
+            var d=screen-center;
+            return new Vector2(500+(portrait?-d.y:d.x)/mapScale.x,300+(portrait?d.x:d.y)/mapScale.y);
+        }
+
+        void FitBoard(float header)
+        {
+            float foot=battle.Level==0 ? 56*ui : Mathf.Min(28*ui,h*.02f);
+            float area=h-header-foot;
+            portrait=area>w;
+            center=new Vector2(w/2,header+area/2);
+            // 海圖可在兩軸分別調整，限制極端比例。數字和動物維持原來的形狀。
+            float sx=(portrait?area:w)/1010, sy=(portrait?w:area)/606;
+            scale=Mathf.Min(sx,sy);
+            mapScale=new Vector2(Mathf.Min(sx,scale*1.4f),Mathf.Min(sy,scale*1.4f));
+            int diameter = battle.Online ? (battle.Bases.Length>=21?80:93) : (battle.Level<=2?103:battle.Level<=5?93:82);
+            token=Mathf.Clamp(scale*diameter,51,104*ui);
+            marker=token;
+            if (spots.Length!=battle.Bases.Length) spots=new Vector2[battle.Bases.Length];
+            for (int i=0;i<spots.Length;i++)
+            {
+                var pos=battle.Stage.Ports[i];
+                float x=(pos.X-500)*mapScale.x, y=(pos.Y-300)*mapScale.y;
+                spots[i]=center+(portrait?new Vector2(y,-x):new Vector2(x,y));
+                marker=Mathf.Min(marker,spots[i].y-header+6*ui);
+                // 相鄰兩排要留出動物頭像的位置，點按範圍仍涵蓋地盤。
+                for(int j=0;j<i;j++)
+                {
+                    var gap=spots[i]-spots[j];
+                    float distance=gap.magnitude;
+                    token=Mathf.Min(token,Mathf.Max(48,distance-1));
+                    marker=Mathf.Min(marker,distance/(1.14f+.26f*Mathf.Abs(gap.y)/distance));
+                }
+            }
+            marker=Mathf.Min(token,marker);
+        }
 
         void Layout()
         {
-            w = Screen.width/density;
-            h = Screen.height/density;
-            portrait = h > w*1.06f;
-            ui = Mathf.Clamp(Mathf.Min(w/880,h/640),1,1.4f);
-            float header = Mathf.Min(88*ui, h*.18f);
-            float foot = battle.Level==0 ? Mathf.Min(65*ui,h*.16f) : Mathf.Min(28*ui,h*.07f);
-            scale = Mathf.Min(w/(portrait?604:1010), (h-header-foot)/(portrait?1000:600));
-            center = new Vector2(w/2,(h+header-foot)/2);
-            token = Mathf.Max(51, Mathf.Min(104*ui,scale*(battle.Level<=2?103:battle.Level<=5?93:82)));
-            for (int i=0;i<battle.Bases.Length;i++)
-            {
-                var pos = battle.Stage.Ports[i];
-                var d = new Vector2(pos.X-500, pos.Y-300);
-                spots[i] = center+(portrait?new Vector2(d.y,-d.x):d)*scale;
-            }
+            density=DisplayDensity();
+            w=Mathf.Max(1,Screen.width)/density;
+            h=Mathf.Max(1,Screen.height)/density;
+            ui=Mathf.Max(1,Mathf.Min(w/880,h/640));
+            float pad=Mathf.Clamp(w*.028f,10,34*ui), r=26*ui;
+            float y=r+Mathf.Clamp(h*.029f,6,24*ui);
+            FitBoard(y+r+11*ui);
             controls.Clear();
-            float pad = Mathf.Clamp(w*.028f,10,34), r = 26*ui;
-            float y = r + Mathf.Clamp(h*.029f,6,24);
+            dirty = true;
+            if (LayoutMenu(pad,r,y)) return;
             if (page==Page.Game)
             {
                 Add(Menu, "選關，第"+(battle.Level+1)+"關",pad+72*ui,y,144*ui,2*r);
@@ -172,6 +224,7 @@ namespace Island
                 Add(last?Restart:Menu,last?"重來":"選關",mid-gap,row,52*ui,52*ui);
                 Add(paused?Close:won?Next:Restart,paused?"繼續":won?(last?"選關":"下一關"):"再試一次",mid,row,136*ui,56*ui);
                 if (paused) Add(Sound,muted?"開啟音效":"關閉音效",mid+gap,row,52*ui,52*ui);
+                Add(Home,"主畫面",w/2-Mathf.Min(w-18,335*ui)/2+36*ui,h/2-Mathf.Min(232*ui,h-36)/2+36*ui,52*ui,52*ui);
             }
             dirty = true;
         }
@@ -194,19 +247,22 @@ namespace Island
                 float d = Vector2.Distance(spots[i],pos);
                 if (d<dist) { best=i; dist=d; }
             }
-            if (best >= 0) return best;
+            if (best>=0 && dist<marker*.42f) return best;
             for (int i=0; i<battle.Bases.Length; i++)
             {
                 if (battle.Bases[i].Team==0) continue;
-                var flag=spots[i]+new Vector2(.126f,-.62f)*token;
-                if (Box(flag.x,flag.y,token*.62f,token*.55f).Contains(pos)) return i;
+                var face=spots[i]+new Vector2(0,-.58f)*marker;
+                if (Box(face.x,face.y,marker*.65f,marker*.61f).Contains(pos)) return i;
             }
-            var v = (pos-center)/scale;
-            int k = map.Hit(500+(portrait?-v.y:v.x),300+(portrait?v.x:v.y));
+            if (best>=0) return best;
+            var v=BoardPoint(pos);
+            int k=map.Hit(v.x,v.y);
             return k>=0 ? k : None;
         }
 
-        bool Available(int i) => i>=0 && i<battle.Bases.Length && battle.Bases[i].Team==1 && battle.Bases[i].Count>1;
+        int Cooldown => battle.ReadyIn(MySeat);
+        bool Available(int i) => i>=0 && i<battle.Bases.Length && battle.Bases[i].Team==MySeat &&
+                                 battle.Bases[i].Count>1 && Cooldown==0;
 
         void Begin(Vector2 pos)
         {
@@ -226,7 +282,7 @@ namespace Island
             if (Vector2.Distance(origin,pos)>8) dragging=true;
             if (!dragging) return;
             var over=Hit(pos);
-            aim = over>=0 && over!=selected ? over : -1;
+            aim = over>=0 && over<battle.Bases.Length && over!=selected ? over : -1;
         }
 
         void End(Vector2 pos)
@@ -253,7 +309,9 @@ namespace Island
 
         void Activate(int id)
         {
-            if (id>=Choose) { Play(tap); Load(id-Choose); return; }
+            if (MenuAction(id)) return;
+            if (id>=Choose && id<Choose+Campaign.All.Length && page==Page.Levels)
+            { Play(tap); Load(id-Choose); return; }
             switch(id)
             {
                 case Menu: Play(tap); returnPage=page; Show(Page.Levels); break;
@@ -279,7 +337,7 @@ namespace Island
                     if (id<0 || id>=battle.Bases.Length || page!=Page.Game) return;
                     if (selected>=0)
                     {
-                        if (battle.Send(1,selected,id)) Play(go);
+                        if (battle.Online ? link.Send(selected,id) : battle.Send(1,selected,id)) Play(go);
                         Cancel();
                     }
                     else if(Available(id)) { selected=id; Play(tap); dirty=true; }
@@ -304,7 +362,9 @@ namespace Island
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (selected>=0) Cancel();
-                else if(page==Page.Game) Show(Page.Pause);
+                else if(page==Page.Game) Show(battle.Online?Page.Exit:Page.Pause);
+                else if(page==Page.Exit) Show(Page.Game);
+                else if(page==Page.Rooms || page==Page.Waiting || page==Page.Winner) link.Leave();
                 else if(page==Page.Pause || page==Page.Levels) Activate(Close);
             }
             bool start=Input.GetMouseButtonDown(0), stop=Input.GetMouseButtonUp(0);
@@ -324,17 +384,21 @@ namespace Island
         }
 
         bool dirty = true;
+        int publishedCooldown;
         void Update()
         {
             float elapsed = Mathf.Min(Time.unscaledDeltaTime,.2f);
             clock+=elapsed;
-            if(Mathf.Abs(Screen.width/density-w)>.1f || Mathf.Abs(Screen.height/density-h)>.1f)
+            if(Screen.width<1 || Screen.height<1) return;
+            if(Mathf.Abs(Screen.width/density-w)>.1f || Mathf.Abs(Screen.height/density-h)>.1f ||
+               !Mathf.Approximately(density,DisplayDensity()))
             {
                 Cancel();
                 Layout();
             }
             ReadPointer();
-            if (unfinished)
+            if (battle.Online) UpdateRound(elapsed);
+            else if (unfinished)
             {
                 accumulator+=elapsed;
                 while (accumulator>=1f/Battle.Hz && page==Page.Game)
@@ -366,12 +430,13 @@ namespace Island
                     }
                 }
             }
-            if (dirty) Publish();
+            if (dirty || publishedCooldown!=Cooldown) Publish();
         }
 
         void Publish()
         {
             dirty=false;
+            publishedCooldown=Cooldown;
 #if UNITY_WEBGL && !UNITY_EDITOR
             foreach (var c in controls)
             {
@@ -380,6 +445,9 @@ namespace Island
                 c.label = TeamLabel[b.Team]+" "+b.Count+(c.id==selected?"，已選取":"");
             }
             IslandView(JsonUtility.ToJson(new View {level=battle.Level+1,stars=completed,choice=selected,
+                cooldown=publishedCooldown,cooldownMax=Battle.CooldownTicks,
+                code=link.Code,seat=link.Seat,members=link.State==IslandLink.Phase.Joined?link.Match.Size:0,
+                round=link.Match?.Round??0, winner=battle.Online?battle.Winner:0,notice=link.Notice,
                 width=w,height=h,page=page.ToString(),started=battle.Started,controls=controls,muted=muted}));
 #endif
         }

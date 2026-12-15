@@ -8,10 +8,20 @@ if (!fs.existsSync(path.join(settings, 'ProjectSettings.asset'))) {
   const text = fs.readFileSync(file, 'utf8')
     .replace(/productGUID: .*/, 'productGUID: 7adeeba2318246da939026836777fa1c')
     .replace(/productName: .*/, 'productName: Island Rally')
-    .replace(/webGLTemplate: .*/, 'webGLTemplate: PROJECT:Islands')
-    .replace(/  scriptingDefineSymbols:[\s\S]*?(?=  additionalCompilerArguments:)/, '  scriptingDefineSymbols: {}\n');
+    .replace(/webGLTemplate: .*/, 'webGLTemplate: PROJECT:Islands');
   fs.writeFileSync(file, text);
 }
+// 沿用課堂的 Photon SDK，僅修改這個遊戲的複本。
+const photon = path.resolve(settings, '../Assets/Photon');
+if (!fs.existsSync(photon)) {
+  fs.cpSync(path.resolve(__dirname, '../../puzzle-party/unity-game/Assets/Photon'),photon,{recursive:true});
+}
+const config = path.join(photon, 'Fusion/Resources/NetworkProjectConfig.fusion');
+const fusion = JSON.parse(fs.readFileSync(config, 'utf8').replace(/^\uFEFF/, ''));
+fusion.Simulation.PlayerCount = 8;
+fusion.AllowClientServerModesInWebGL = true;
+fusion.Network.ConnectionTimeout = 60;
+fs.writeFileSync(config, JSON.stringify(fusion,null,2)+'\n');
 const scene = 'Assets/Island/Play.unity';
 const meta = path.join(settings, '..', scene + '.meta');
 if (fs.existsSync(meta)) {

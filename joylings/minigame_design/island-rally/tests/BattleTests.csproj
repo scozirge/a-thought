@@ -6,5 +6,6 @@
   <ItemGroup>
     <Compile Include="../unity-game/Assets/Island/Campaign.cs" />
     <Compile Include="../unity-game/Assets/Island/Battle.cs" />
+    <Compile Include="../unity-game/Assets/Island/Match.cs" />
   </ItemGroup>
 </Project>

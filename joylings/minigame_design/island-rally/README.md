@@ -1,22 +1,33 @@
-# 跳島大作戰
+# 小戰略
 
 [直接玩](https://scozirge.github.io/island-rally/) · [第十三週課堂入口](https://scozirge.github.io/classroom/#thirteenth-course)
 
-單機課堂遊戲，共 10 關。玩家是藍色星星旗。電腦控制紅三角、紫菱形和橘方塊，各隊也會互相搶地。第一次派兵前，所有隊伍都會等你。
+主畫面選「單機」或「連線」。單機共 10 關，你是藍色小貓，電腦控制兔子、貓熊和獅子。第一次派兵前，所有隊伍都會等你。連線版可讓 2～8 人同場對戰。
+
+單機和連線都能配合視窗大小、手機旋轉和瀏海安全區調整畫面。每次派兵成功後，左上角的細條會在 1 秒內補滿，變綠就能再派兵。同一人的地盤共用冷卻時間，其他玩家各自計時。單機暫停時冷卻也會停住。
 
 ## 開始玩
 
 - **Windows**　解開 `Builds/IslandRally-Win64.zip`，保留整個資料夾，雙擊 `IslandRally.exe`。不用安裝 Unity 或 Node.js。
 - **瀏覽器**　已安裝 Node.js 18 以上的 Windows 電腦可解開 `Builds/IslandRally-WebGL.zip`，雙擊 `START.cmd`。本機開發時可執行 `npm start`，再開啟[遊戲](http://127.0.0.1:18139/)。
-- **手機或平板**　要讓同一個 Wi-Fi 裡的裝置各自遊玩，可在專案目錄執行 `npm start -- --lan`，或在解開的網頁版資料夾執行 `node serve.cjs --lan`。用手機開啟視窗列出的區網網址。每台裝置各玩一局。
+- **手機或平板**　要讓同一個 Wi-Fi 裡的裝置各自遊玩，可在專案目錄執行 `npm start -- --lan`，或在解開的網頁版資料夾執行 `node serve.cjs --lan`。用手機開啟視窗列出的區網網址。課堂電腦需讓同學的裝置連得到這個網址。載入後可以各自闖關，也可以連線加入同一個房間。
 
-## 課堂玩法
+## 連線對戰
+
+1. 每人開啟同一版本的遊戲並選「連線」。一位同學按「開房」，把四位數房號告訴同學。
+2. 其他人點該房號旁的「加入」。畫面中標「你」的是自己的動物，星星代表房主。最少 2 人，含房主最多 8 人。
+3. 大家到齊後，房主按「開始」。開局後不再接受新玩家。每人有 20 顆小球。2 人從 9 塊地開始，每多 1 人就增加 3 塊，8 人共 27 塊。直向、橫向都能看到整張地圖。
+4. 從自己的動物拖曳派出小球。剩下一隊時結算。失去所有地盤和在途小球的玩家可留在房內觀戰。房主按「回房間」可等其他人再加入，按「開始」會依最新人數重新配置地圖。
+
+連線使用課堂共用的 Photon 服務，需要網際網路。可加入的房間會出現在清單中，房號用來辨識房間。房主負責計算對局，請保持遊戲在前景。一般玩家離開時，其地盤變成空地。房主離開或斷線就會關房。連線場次不影響單機進度。
+
+## 單機玩法
 
 1. 從藍色地盤拖到其他地盤，也可以先點起點再點終點。再點起點或點海面可取消。
-2. 起點留 1 顆，其他小球一同出發。拖到自己的地盤能增援。打到對方的數字歸零後，再多 1 顆就能換旗。
-3. 有旗的地盤會自動增加小球，最多 99 顆。沒有旗的沙地不會增加。對手都失去地盤，也沒有在路上的小球時就過關。
+2. 起點留 1 顆，其他小球一同出發。拖到自己的地盤能增援。打到對方的數字歸零後，再多 1 顆就能占領。
+3. 有動物的地盤會自動增加小球，最多 99 顆。空地不會增加。對手都失去地盤，也沒有在路上的小球時就過關。
 
-左上角可直接選任一關。右上角可以重來或暫停，暫停後可以關閉音效。切到其他分頁會暫停對戰。通關和下次要玩的關卡存在本機，重新開啟時從該關開局。Windows 版與各瀏覽器分別保存。
+左上角可直接選任一關。右上角可以重來或暫停，暫停後可以關閉音效或點小屋回主畫面。切到其他分頁會暫停對戰。通關和下次要玩的關卡存在本機，重新開啟時從該關開局。Windows 版與各瀏覽器分別保存。
 
 兩人共用一台電腦時，可以一人找出能拿下的地盤、留意對手動向，另一人決定出發時機並拖曳，過關後交換。
 
@@ -29,13 +40,15 @@
 
 ## 維護
 
-使用 Unity 6000.3.11f1，建置網頁版需要 WebGL Build Support。首次執行 `npm run setup:unity` 會從同儲存庫的 `together-home/unity-game` 沿用課堂專案設定，套用獨立的遊戲識別碼。以 Unity Hub 開啟 `unity-game`，進入 `Assets/Island/Play.unity` 可在編輯器試玩。編輯器若安裝在其他位置，可設定 `UNITY_EDITOR` 指向 Unity.exe。
+使用 Unity 6000.3.11f1，建置網頁版需要 WebGL Build Support。首次執行 `npm run setup:unity` 會從同儲存庫的 `together-home/unity-game` 沿用課堂專案設定，套用獨立的遊戲識別碼，並從同目錄的 `puzzle-party/unity-game/Assets/Photon` 複製 SDK 到本機專案。以 Unity Hub 開啟 `unity-game`，進入 `Assets/Island/Play.unity` 可在編輯器試玩。編輯器若安裝在其他位置，可設定 `UNITY_EDITOR` 指向 Unity.exe。
 
 - `npm run build` 產生 `Builds/UnityWeb` 與 WebGL 壓縮包。
 - `npm run build:win` 產生 `Builds/Windows` 與 Win64 壓縮包。
-- 公開站使用 `scozirge/scozirge.github.io` 的 `main` 分支。將 `Builds/UnityWeb/index.html` 與該頁引用的 `Build/` 檔案原樣放進 `island-rally/`，保留既有雜湊檔案。從 `hatchbeasts` 建置課程目錄，發布後確認第十三週入口、遊戲載入和操作。可將 `ISLAND_URL` 設為公開遊戲網址執行瀏覽器測試。
+- 公開站使用 `scozirge/scozirge.github.io` 的 `main` 分支。將 `Builds/UnityWeb/index.html` 、`ThirdPartyLicenses/` 與該頁引用的 `Build/` 檔案原樣放進 `island-rally/`，保留既有雜湊檔案。從 `hatchbeasts` 建置課程目錄，發布後確認第十三週入口、遊戲載入和操作。可將 `ISLAND_URL` 設為公開遊戲網址執行瀏覽器測試。
 - `npm test` 以 .NET 9 SDK 測試規則和 2,000 場策略模擬。勝場僅用於比較版本與關卡配置，不能推估孩子實際的通關率。
 - 執行 `npm ci` 安裝測試工具。開啟本機網頁服務後，執行 `npm run test:web` 會在獨立的 Chrome 瀏覽器環境測試滑鼠、觸控、各關地圖、勝敗、重試與進度保存，截圖寫到 `artifacts/test`。
+- `npm run test:web -- fit` 檢查 13 種視窗尺寸的地圖、選關和暫停畫面，以及模擬手機安全區後的點擊位置。
+- `npm run test:online` 使用兩個獨立瀏覽器環境實際連線。可執行 `npm run test:online -- 8` 測試滿房，測試只會加入自己建立的房間。
 - `scripts/art.cjs` 以自繪向量圖和本機字型產生圖集。修改圖示或增加中文字後，在安裝 Chrome 的 Windows 上執行 `npm run art`，再重新建置。
 
-`Campaign.cs` 定義各關開局，`Battle.cs` 每秒模擬 20 步。玩家與電腦共用 `Send(team, from, to)`，規則可脫離 Unity 測試。`IslandGame.cs` 處理本機輸入與進度，`SeaMap.cs` 和 `BoardView.cs` 繪製海島、旗幟和小球。這一版沒有房間、配對或網路同步。
+`Campaign.cs` 定義各關開局，`Battle.cs` 每秒模擬 20 步。玩家與電腦共用 `Send(team, from, to)`，規則可脫離 Unity 測試。`IslandGame.cs` 處理本機輸入與進度，`SeaMap.cs` 和 `BoardView.cs` 繪製海島、動物與小球。`MenuView.cs` 處理主畫面與等候室，`Match.cs` 管理座位、地圖和對局狀態，`IslandLink.cs` 使用 Photon Fusion 收送連線指令與狀態。為了相容舊存檔，Unity 內部的產品識別和原本的網站路徑均維持不變。

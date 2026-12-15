@@ -9,7 +9,7 @@ namespace Island
         readonly byte[] ids = new byte[Width*Height];
         readonly byte[] shades = new byte[Width*Height];
         readonly Color32[] pixels = new Color32[Width*Height];
-        readonly Color32[,] colors = new Color32[5, 256];
+        readonly Color32[,] colors = new Color32[Match.Capacity+1, 256];
         public readonly Texture2D Land = new Texture2D(Width,Height,TextureFormat.RGBA32,false);
         public readonly Texture2D Sea = new Texture2D(256,256,TextureFormat.RGB24,false);
         Stage current;
@@ -28,9 +28,11 @@ namespace Island
             }
             Sea.SetPixels32(water);
             Sea.Apply(false,true);
-            var light = new Color32[] { new(255,242,183,255), new(107,204,255,255), new(255,156,132,255), new(211,166,255,255), new(255,210,88,255) };
-            var dark = new Color32[] { new(249,210,126,255), new(49,143,250,255), new(255,93,97,255), new(153,103,237,255), new(249,151,39,255) };
-            for (int t=0; t<5; t++)
+            var light = new Color32[] { new(255,242,183,255), new(107,204,255,255), new(255,156,132,255), new(211,166,255,255), new(255,210,88,255),
+                new(178,237,118,255), new(255,180,227,255), new(103,243,223,255), new(221,176,132,255) };
+            var dark = new Color32[] { new(249,210,126,255), new(49,143,250,255), new(255,93,97,255), new(153,103,237,255), new(249,151,39,255),
+                new(82,184,78,255), new(239,78,177,255), new(13,181,174,255), new(162,100,67,255) };
+            for (int t=0; t<light.Length; t++)
             for (int i=0; i<256; i++) colors[t,i] = Color32.Lerp(dark[t], light[t], i / 255f);
         }
 

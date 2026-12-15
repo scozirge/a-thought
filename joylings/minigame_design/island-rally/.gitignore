@@ -3,6 +3,8 @@ Builds/
 node_modules/
 tests/bin/
 tests/obj/
+unity-game/Assets/Photon/
+unity-game/Assets/Photon.meta
 unity-game/Library/
 unity-game/Logs/
 unity-game/obj/

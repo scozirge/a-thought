@@ -17,11 +17,9 @@ namespace Island
         static readonly Color Ink = new Color32(22,61,98,255);
         static readonly Color Blue = new Color32(32,110,243,255);
         static readonly Color Shadow = new Color32(19,93,142,76);
-        static readonly Color[] Fills = { Color.white, Blue, new Color32(251,77,87,255),
-            new Color32(148,77,233,255),new Color32(252,149,35,255) };
-        static readonly string[] Tokens = {"base0","base1","base2","base3","base4"};
-        static readonly string[] Flags = {"","flag1","flag2","flag3","flag4"};
-        static readonly string[] Orbs = {"","orb1","orb2","orb3","orb4"};
+        static readonly string[] Tokens = {"base0","base1","base2","base3","base4","base5","base6","base7","base8"};
+        static readonly string[] Animals = {"","animal1","animal2","animal3","animal4","animal5","animal6","animal7","animal8"};
+        static readonly string[] Orbs = {"","orb1","orb2","orb3","orb4","orb5","orb6","orb7","orb8"};
         static readonly string[] Icons = {"bush","palm","stone","palm","bush","stone"};
         static readonly string[] Digits = {"0","1","2","3","4","5","6","7","8","9"};
 
@@ -29,7 +27,7 @@ namespace Island
         {
             atlas = Resources.Load<Texture2D>("art");
             foreach (var f in JsonUtility.FromJson<Sheet>(Resources.Load<TextAsset>("frames").text).frames)
-                uv.Add(f.name,new Rect(f.x/2048f,1-(f.y+f.h)/1024f,f.w/2048f,f.h/1024f));
+                uv.Add(f.name,new Rect((float)f.x/atlas.width,1-(float)(f.y+f.h)/atlas.height,(float)f.w/atlas.width,(float)f.h/atlas.height));
         }
 
         static Rect Box(float x,float y,float width,float height) => new Rect(x-width/2,y-height/2,width,height);
@@ -39,7 +37,7 @@ namespace Island
         {
             var frame=uv[name];
             GUI.color=tint;
-            GUI.DrawTextureWithTexCoords(Box(x,y,size,size*frame.height/(frame.width*2)), atlas,frame);
+            GUI.DrawTextureWithTexCoords(Box(x,y,size,size*frame.height*atlas.height/(frame.width*atlas.width)), atlas,frame);
             GUI.color=Color.white;
         }
         void Panel(Rect rect, float round, Color color, bool shadow = true)
@@ -75,20 +73,23 @@ namespace Island
             if(Event.current.type!=EventType.Repaint || battle==null) return;
             GUI.matrix=Matrix4x4.Scale(new Vector3(density,density,1));
             Ocean();
+            if (DrawMenu()) { GUI.matrix=Matrix4x4.identity; return; }
             var old=GUI.matrix;
             // 先繞海圖中心轉向，再套用實體像素倍率。高解析度手機的觸控與地圖共用同一原點。
             GUI.matrix=old*Matrix4x4.TRS(center,Quaternion.Euler(0,0,portrait?-90:0),Vector3.one);
-            GUI.DrawTexture(Box(0,0,1000*scale,600*scale),map.Land);
+            GUI.DrawTexture(Box(0,0,1000*mapScale.x,600*mapScale.y),map.Land);
             GUI.matrix=old;
             Details();
             foreach (var wave in battle.Waves) Flight(wave);
             for(int i=0;i<battle.Bases.Length;i++) BaseIcon(i);
             if(page==Page.Game)
             {
-                Header();
+                if (battle.Online) MatchHeader();
+                else Header();
                 if(selected>=0 && dragging) Guide(spots[selected], aim>=0?spots[aim]:pointer,1);
                 if(battle.Level==0 && !battle.Started && selected<0) Teach();
             }
+            else if (battle.Online) RoundDialog();
             else Overlay();
             GUI.matrix=Matrix4x4.identity;
         }
@@ -109,7 +110,7 @@ namespace Island
             float drift = Mathf.Sin(clock*.18f);
             Sprite("cloud",w*.02f+14*drift,h*.23f,m*.22f,White(.84f));
             Sprite("cloud",w*.979f-24*drift,h*.8f,m*.25f,White(.9f));
-            float clear=(w-scale*(portrait?600:1000))*.5f;
+            float clear=(w-(portrait?600*mapScale.y:1000*mapScale.x))*.5f;
             float side=Mathf.Max(.059f*w,clear*.53f);
             if (clear>m*.102f || battle.Level<4)
             {
@@ -133,14 +134,14 @@ namespace Island
                     Vector2 d=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*r*.65f;
                     if(d.magnitude<token*.68f || (d.y<0 && Mathf.Abs(d.x)<token*.4f)) continue;
                     var p=pivot+d;
-                    var local=(p-center)/scale;
-                    float u=500+(portrait?-local.y:local.x), v=300+(portrait?local.x:local.y);
+                    var local=BoardPoint(p);
+                    float u=local.x,v=local.y;
                     float gap=battle.Stage.Radius*.145f;
                     if(map.Hit(u+gap,v)!=i || map.Hit(u-gap,v)!=i || map.Hit(u,v+gap)!=i || map.Hit(u,v-gap)!=i) continue;
                     float size=Mathf.Min(64*ui,r*.37f);
                     if(k<2)
                     {
-                        string art=Icons[(i*3+k+battle.Level)%Icons.Length];
+                        string art=Icons[(i*3+k+Mathf.Max(0,battle.Level))%Icons.Length];
                         Stamp(art,p,art=="palm"?size:size*.72f);
                         if(art=="palm") Stamp("bush",p+new Vector2(-.29f,.28f)*size,size*.55f);
                     }
@@ -160,7 +161,7 @@ namespace Island
             var p=spots[index];
             float hit=Mathf.Max(0,1-(battle.Tick-b.LastHit+accumulator*Battle.Hz)/4f);
             float t=(battle.Tick-b.Changed+accumulator*Battle.Hz)/11f;
-            float size=token*(1+hit*.06f+(index==selected?.08f:0));
+            float size=marker*(1+hit*.06f+(index==selected?.08f:0));
             if(t<1)
             {
                 Sprite("ring",p.x,p.y,size*(.85f+t*.92f),White(1-t));
@@ -173,16 +174,17 @@ namespace Island
             }
             if(selected==index || aim==index)
             {
-                Sprite("ring",p.x,p.y,token*(1.25f+.045f*Mathf.Sin(clock*8)),Color.white);
-                Sprite("ring",p.x,p.y,token*1.15f,Ink);
+                Sprite("ring",p.x,p.y,marker*(1.25f+.045f*Mathf.Sin(clock*8)),Color.white);
+                Sprite("ring",p.x,p.y,marker*1.15f,Ink);
             }
+            Stamp(Tokens[b.Team],p,size);
             if(b.Team!=0)
             {
                 float bob=Mathf.Sin(clock*2.8f+index)*.016f;
-                Sprite(Flags[b.Team],p.x+size*.126f,p.y-size*(.60f+bob),size*.608f,Color.white);
+                Sprite(Animals[b.Team],p.x,p.y-size*(.576f+bob),size*.714f,Color.white);
             }
-            Stamp(Tokens[b.Team],p,size);
-            Number(b.Count,p.x,p.y-size*.043f,Mathf.Max(23,size*.40f),b.Team==0?Ink:Color.white);
+            float digits=Mathf.Min(marker*.60f,Mathf.Max(23,size*.40f));
+            Number(b.Count,p.x,p.y-size*.043f,digits,b.Team==0?Ink:Color.white);
         }
 
         void Flight(Wave wave)
@@ -204,6 +206,17 @@ namespace Island
             }
         }
 
+        void CooldownBar(float x,float y,float width)
+        {
+            int ticks=Cooldown;
+            float fill=ticks==0 ? 1 : Mathf.Clamp(1-(ticks-accumulator*Battle.Hz)/Battle.CooldownTicks,0,.98f);
+            float height=7*ui;
+            Panel(Box(x,y,width,height),height/2,new Color32(182,210,227,255),false);
+            if(fill<=0) return;
+            var bar=Box(x-width*(1-fill)/2,y,width*fill,height);
+            Panel(bar,Mathf.Min(height,bar.width)/2,ticks==0?Teal:(Color)new Color32(249,148,28,255),false);
+        }
+
         void Header()
         {
             foreach(var c in controls)
@@ -214,7 +227,9 @@ namespace Island
                 if (c.id!=Menu) Stamp(c.id==Pause?"pause":"restart",p,27*ui);
                 else
                 {
-                    Sprite("menu",p.x-46*ui,p.y,28*ui,Color.white);
+                    CooldownBar(p.x,p.y+14*ui,100*ui);
+                    p.y-=5*ui;
+                    Sprite("menu",p.x-46*ui,p.y,26*ui,Color.white);
                     Sprite("第",p.x-13*ui,p.y,26*ui,Ink);
                     Number(battle.Level+1,p.x+17*ui,p.y,battle.Level==9?25*ui:29*ui,Blue);
                     Sprite("關",p.x+48*ui,p.y,26*ui,Ink);
@@ -254,9 +269,9 @@ namespace Island
             var tip=Vector2.Lerp(start,dest,slide)+new Vector2(.08f,.21f)*token;
             float size=token*.64f;
             Sprite("hand",tip.x+size*.29f,tip.y+size*.46f,size,White(alpha));
-            float mid=h-Mathf.Min(44*ui,h*.073f);
+            float mid=h-31*ui;
             Panel(Box(w/2,mid,212*ui,44*ui),22*ui,White(.92f),false);
-            Label("從藍旗拖到別區",w/2,mid,22*ui,Ink);
+            Label("從小貓拖到別區",w/2,mid,22*ui,Ink);
         }
 
         void Overlay()
@@ -304,7 +319,7 @@ namespace Island
                 }
             }
             else if (pause) Sprite("pause",x,y-offset*.9f,52*ui,Color.white);
-            else Sprite("flag1",x,y-offset,71*ui,Color.white);
+            else Sprite(Animals[1],x,y-offset,71*ui,Color.white);
             string text=pause?"暫停":won?(completed==1023?"全部過關":"過關了"):"再試一次";
             Label(text,x,y,32*ui,Ink);
             for(int i=0;i<controls.Count;i++)
@@ -322,7 +337,7 @@ namespace Island
                 else
                 {
                     Panel(c.Bounds,28*ui,new Color32(219,240,253,255),false);
-                    Stamp(c.id==Menu?"menu":c.id==Restart?"restart":muted?"silent":"sound",p,30*ui);
+                    Stamp(c.id==Home?"home":c.id==Menu?"menu":c.id==Restart?"restart":muted?"silent":"sound",p,30*ui);
                 }
             }
         }

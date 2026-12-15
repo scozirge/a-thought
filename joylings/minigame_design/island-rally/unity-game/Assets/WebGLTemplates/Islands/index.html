@@ -2,13 +2,17 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#62d5e8">
-<title>跳島大作戰</title>
+<title>小戰略</title>
 <link rel="icon" href="data:,">
 <style>
 * { box-sizing: border-box }
-body { margin: 0; background: #62d5e8; color: #153c5d; font: bold 20px/1.5 system-ui, sans-serif }
+body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: #62d5e8; color: #153c5d; font: bold 20px/1.5 system-ui, sans-serif }
+main { position: relative; width: 100%; height: 100%; overflow: hidden }
+#cooldown { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); pointer-events: none }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none }
 #load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: radial-gradient(ellipse at center, #9cefe7, #49c1e5) }
 progress { width: 200px; height: 16px; accent-color: #185eb7 }
@@ -19,13 +23,16 @@ button { font: inherit; min-height: 48px; color: inherit; background: white; bor
 </style>
 </head>
 <body>
-<canvas tabindex="0" aria-label="跳島大作戰" id="game"></canvas>
-<div id="access"></div>
-<div id="load"><h1>跳島大作戰</h1><progress max="1" value="0" aria-label="載入進度"></progress></div>
+<main>
+  <canvas tabindex="0" aria-label="小戰略" id="game"></canvas>
+  <div id="access"></div>
+  <progress id="cooldown" hidden aria-label="派兵冷卻" max="1" value="1"></progress>
+</main>
+<div id="load"><h1>小戰略</h1><progress max="1" value="0" aria-label="載入進度"></progress></div>
 <script src="Build/{{{ LOADER_FILENAME }}}"></script>
 <script>
 const loading = document.querySelector('#load'), canvas = document.querySelector('canvas')
-const access = document.querySelector('#access')
+const access = document.querySelector('#access'), cooldown = document.querySelector('#cooldown')
 window.drawControls = view => {
   const ids = view.controls.map(c => c.id).join()
   if (ids !== access.dataset.ids) {
@@ -49,6 +56,14 @@ window.drawControls = view => {
   access.dataset.level = view.level
   access.dataset.stars = view.stars
   access.dataset.started = view.started
+  access.dataset.cooldown = view.cooldown
+  cooldown.hidden = view.page !== 'Game'
+  cooldown.max = view.cooldownMax
+  cooldown.value = view.cooldownMax - view.cooldown
+  cooldown.setAttribute('aria-valuetext', view.cooldown ? '冷卻中' : '可以派兵')
+  for (const key of ['code', 'seat', 'members', 'round', 'winner', 'notice']) {
+    access.dataset[key] = view[key] ?? ''
+  }
 }
 document.addEventListener('visibilitychange', () => {
   if(document.hidden) window.islandGame?.SendMessage('Island Rally','Blur')
@@ -61,10 +76,10 @@ createUnityInstance(canvas, {
   dataUrl: 'Build/{{{ DATA_FILENAME }}}',
   frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
   codeUrl: 'Build/{{{ CODE_FILENAME }}}',
-  companyName: 'AThought', productName: 'Island Rally', productVersion: '1.0.0',
+  companyName: 'AThought', productName: 'Island Rally', productVersion: '1.1.0',
   autoSyncPersistentDataPath: true,
   devicePixelRatio: Math.min(2, window.devicePixelRatio || 1)
-}, p => document.querySelector('progress').value = p).then(game => {
+}, p => document.querySelector('#load progress').value = p).then(game => {
   window.islandGame = game
   loading.remove()
 }).catch(failed)

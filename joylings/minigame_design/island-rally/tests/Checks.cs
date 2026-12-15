@@ -71,9 +71,129 @@ static class Checks
         return b;
     }
 
+    static void Cooldown()
+    {
+        var b=new Battle(0);
+        b.Bases[1].Team=1;
+        Require(b.ReadyIn(1)==0 && !b.Send(1,0,0) && b.ReadyIn(1)==0,"無效操作不消耗冷卻");
+        Require(b.Send(1,0,2) && b.ReadyIn(1)==Battle.Hz,"派兵後冷卻一秒");
+        Require(b.Send(2,3,2),"另一隊可以同時出發");
+        for(int i=0;i<Battle.Hz;i++)
+        {
+            Require(b.ReadyIn(1)==Battle.Hz-i && !b.Send(1,1,0),"不能從其他據點繞過冷卻");
+            b.Step();
+        }
+        Require(b.ReadyIn(1)==0 && b.Send(1,1,0),"冷卻後可再派兵");
+
+        var host=new Match();
+        var guest=new Match();
+        host.Join();
+        host.Start();
+        host.Game.Bases[2].Team=2;
+        Require(guest.ReadFrame(host.Frame(1,2))==2 && guest.PredictOrder(2,1,1,0),"加入者立即顯示冷卻");
+        Require(guest.ReadFrame(host.Frame(2,2))==2 && guest.Game.ReadyIn(2)>0 &&
+                !guest.PredictOrder(2,2,2,0),"舊快照不能消除冷卻");
+        Require(host.Order(2,1,1,1,0) && !host.Order(2,1,2,2,0),"房主阻止連續派兵");
+        for(int i=0;i<7;i++) host.Game.Step();
+        Require(guest.ReadFrame(host.Frame(3,2))==2 && guest.Game.ReadyIn(2)==Battle.Hz-7,"同步剩餘時間");
+        for(int i=7;i<Battle.Hz;i++) host.Game.Step();
+        Require(guest.ReadFrame(host.Frame(4,2))==2 && guest.Game.ReadyIn(2)==0,"同步冷卻結束");
+        Require(guest.PredictOrder(2,3,2,0),"可預先顯示第二次冷卻");
+        host.Game.Bases[2].Team=1;
+        Require(!host.Order(2,1,3,2,0) && guest.ReadFrame(host.Frame(5,2))==2 &&
+                guest.Game.ReadyIn(2)==0,"派兵遭拒後解除預估冷卻");
+        Console.WriteLine("每隊獨立冷卻、重新派兵、房主核對及連線時間校正通過");
+    }
+
+    static void Rooms()
+    {
+        for(int size=2;size<=Match.Capacity;size++)
+        {
+            var m=new Match();
+            Require(m.Waiting && !m.Start(),"房主須等其他人");
+            for(int i=2;i<=size;i++) Require(m.Join()==i,"分配動物");
+            if(size==8) Require(m.Join()==0,"滿房");
+            var guest=new Match();
+            Require(guest.ReadFrame(m.Frame(1,size))==size && guest.Waiting && guest.Size==size,"房間快照");
+            Require(m.Start() && m.Round==1 && m.Join()==0 && !m.Start(),"開局鎖定");
+            var b=m.Game;
+            Require(b.Started && b.Online && b.Bases.Length==size*3+3,"依人數配置據點");
+            var ports=b.Stage.Ports;
+            for(int i=0;i<ports.Length;i++)
+            {
+                var p=ports[i];
+                Require(p.Team==(i<size?i+1:0) && p.Count==(i<size?20:i==ports.Length-1?7:5),"公平開局");
+                Require(p.X>=85 && p.X<=915 && p.Y>=85 && p.Y<=515,"地圖邊界");
+                if (i<size)
+                {
+                    int nearby=0;
+                    for(int k=size;k<ports.Length-1;k++)
+                    {
+                        int dx=p.X-ports[k].X, dy=p.Y-ports[k].Y;
+                        if(dx*dx+dy*dy<=210*210) nearby++;
+                    }
+                    Require(nearby>=2,"每個起點附近至少兩塊空地");
+                }
+                for(int j=0;j<i;j++)
+                {
+                    int x=p.X-ports[j].X,y=p.Y-ports[j].Y;
+                    Require(x*x+y*y>=136*136,"據點距離 "+size);
+                }
+            }
+            for(int t=0;t<120;t++) b.Step();
+            Require(b.Waves.Count==0 && b.Bases[size-1].Count==26,"連線無電腦、相同增長速度");
+            Require(!m.Order(1,1,1,size-1,0) && !m.Order(size,0,1,size-1,0)
+                    && !m.Order(0,1,1,0,1) && !m.Order(size,1,2,size-1,255),"攔截無效指令");
+            Require(m.Order(size,1,3,size-1,size) && m.Order(1,1,2,0,ports.Length-1),"派出小球");
+            for(int t=0;t<8;t++) b.Step();
+            var packet=m.Frame(2,size);
+            Require(guest.ReadFrame(packet)==size && guest.Game.Tick==b.Tick && guest.Game.Waves.Count==2,"同步時間與小球");
+            Require(guest.Game.Waves[0].Size==25 && guest.Game.Waves[0].From==size-1 && guest.Game.Waves[0].Team==size,"小球來源");
+            Require(guest.ReadFrame(packet)==0 && guest.ReadFrame(m.Frame(3,size)[..^1])==0,"過時與不完整快照");
+            for(int t=0;t<150;t++) b.Step();
+            Require(b.Bases[size].Team==size && !m.Order(size,1,3,size,0),"佔領與指令去重");
+            Require(guest.ReadFrame(m.Frame(4,size))==size && guest.Game.Bases[size].Team==size,"同步佔領");
+            if(size>2)
+            {
+                m.Leave(2);
+                Require(!m.Present(2) && b.Bases[1].Team==0 && b.Result==Result.Playing,"離開不影響其他玩家");
+            }
+            for(int i=3;i<size;i++) m.Leave(i);
+            Require(m.Order(1,1,4,0,size),"最後的在途小球");
+            foreach(var v in b.Bases) if(v.Team==1) v.Team=size;
+            b.Step();
+            Require(!m.Finished,"在途小球仍可反攻");
+            for(int t=0;t<150;t++) b.Step();
+            Require(m.Finished && b.Winner==size && guest.ReadFrame(m.Frame(5,size))==size &&
+                    guest.Game.Winner==size && guest.Finished,"勝負一致");
+            m.Return();
+            Require(guest.ReadFrame(m.Frame(6,size))==size && guest.Waiting && m.Size==2,"一起回房");
+            Require(m.Start() && m.Round==2 && m.Game.Bases.Length==9 && m.Game.Bases[1].Team==size &&
+                    !m.Order(size,1,5,1,0),"重排地圖、保留動物、拒收上局訊息");
+            m.Leave(size);
+            m.Game.Step();
+            Require(m.Finished && m.Game.Winner==1,"剩下的玩家獲勝");
+            m.Return();
+            Require(m.Join()==2,"回收離開的座位");
+        }
+        var burst=new Match();
+        for(int i=2;i<=8;i++) burst.Join();
+        burst.Start();
+        for(int i=3;i<=8;i++) Require(burst.Order(i,1,1,i-1,0),"多人同時派兵");
+        foreach(int seat in new[]{6,4,3,6,8,5,7,3,4,5,7,8}) burst.Leave(seat);
+        var remaining=new Match();
+        Require(remaining.ReadFrame(burst.Frame(1,2))==2 && remaining.Size==2 &&
+                remaining.Game.Waves.Count==0 && remaining.Game.Bases.Length==27,"多人同時離開、重複通知、保留原本地圖");
+        for(int i=2;i<8;i++) Require(remaining.Game.Bases[i].Team==0,"離房後不留隊伍");
+        Require(burst.Order(2,1,1,1,0) && burst.Order(1,1,1,0,1),"留下的兩人仍可操作");
+        Console.WriteLine("2～8 人開房、地圖、派兵權限、同步、同時離開、勝負與再開局通過");
+    }
+
     public static void Main()
     {
         Rules();
+        Cooldown();
+        Rooms();
         Require(Campaign.All.Length==10, "關卡數");
         Console.WriteLine("關卡  據點  反應間隔約 5 / 3 / 2 / 1.3 / 0.8 秒，各 40 場勝場數");
         for (int l=0; l<Campaign.All.Length; l++)

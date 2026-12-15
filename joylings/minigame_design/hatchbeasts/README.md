@@ -18,7 +18,7 @@
 
 [第五次課程：女巫的藥水訂單](https://scozirge.github.io/classroom/#fifth-course) · [月見藥水舖單機 H5](https://scozirge.github.io/a-thought/witch-potions/)：十關、十位不同客人，使用 2～5 個無刻度量杯。第一關直接裝杯入鍋，第 5 關起進階，最後三關挑戰；支援大字圖像介面、撤回、提示與進度保存。兩人可共用一台電腦輪流操作。
 
-[第十三週課程・跳島大作戰](https://scozirge.github.io/classroom/#thirteenth-course) · [開始遊戲](https://scozirge.github.io/island-rally/)。單機共 10 關，拖曳藍色地盤派出小球。
+[第十三週課程・小戰略](https://scozirge.github.io/classroom/#thirteenth-course) · [開始遊戲](https://scozirge.github.io/island-rally/)。單機共 10 關，也可開房讓 2～8 人連線。從自己的動物拖到別塊地，派出小球。
 
 [第十二週課程・朋友放大鏡](https://scozirge.github.io/classroom/#twelfth-course) · [開始遊戲](https://scozirge.github.io/friend-lens/) · [全部 18 題](https://scozirge.github.io/friend-lens/questions.html)
 

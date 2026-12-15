@@ -10,12 +10,17 @@ $project = Join-Path $root 'unity-game'
 $log = Join-Path $root "artifacts/$target.log"
 New-Item -ItemType Directory -Force (Split-Path -Parent $log) | Out-Null
 $options = @('-batchmode','-nographics','-quit','-buildTarget',$target,'-projectPath',('"{0}"' -f $project),'-executeMethod','Island.Editor.BuildGame.Build','-logFile',('"{0}"' -f $log))
+$started = Get-Date
 $job = Start-Process -FilePath $Unity -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
-if ($job.ExitCode) { throw "Unity build failed. See $log" }
-if (!$Windows) {
-  & node (Join-Path $PSScriptRoot 'package.cjs')
-  if ($LASTEXITCODE) { throw 'Web packaging failed.' }
+# Some Unity plugins can exit abnormally after the editor reports successful shutdown.
+if (!(Test-Path -LiteralPath $log) -or (Get-Item -LiteralPath $log).LastWriteTime -lt $started -or
+    !(Select-String -LiteralPath $log -Pattern 'Build Finished, Result: Success\.' -Quiet) -or
+    !(Select-String -LiteralPath $log -Pattern 'Application will terminate with return code 0' -Quiet)) {
+  throw "Unity build failed ($($job.ExitCode)). See $log"
 }
+if ($job.ExitCode) { Write-Warning "Unity returned $($job.ExitCode) after reporting a completed build and shutdown. See $log" }
+& node (Join-Path $PSScriptRoot 'package.cjs') $target
+if ($LASTEXITCODE) { throw 'Packaging failed.' }
 $folder = if ($Windows) { 'Windows' } else { 'UnityWeb' }
 $files = Get-ChildItem -LiteralPath (Join-Path $root "Builds/$folder") | Where-Object Name -NotMatch 'DoNotShip|BurstDebug'
 Compress-Archive -LiteralPath $files.FullName -DestinationPath (Join-Path $root "Builds/IslandRally-$target.zip") -Force

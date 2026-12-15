@@ -39,14 +39,14 @@ server.on('error',e=>{
       r.setEncoding('utf8')
       r.on('data',c=>page+=c)
       r.on('end',()=>{
-        if(page.includes('<title>跳島大作戰</title>')) open()
+        if(page.includes('<title>小戰略</title>')) open()
         else process.exitCode=1
       })
     }).on('error',()=>{process.exitCode=1})
   } else throw e
 })
 server.listen(port,lan?'0.0.0.0':'127.0.0.1',()=>{
-  console.log('跳島大作戰 '+url)
+  console.log('小戰略 '+url)
   if(lan) for(const group of Object.values(os.networkInterfaces())) for(const addr of group||[])
     if(addr.family==='IPv4'&&!addr.internal) console.log('同一個 Wi-Fi  http://'+addr.address+':'+port+'/')
   open()

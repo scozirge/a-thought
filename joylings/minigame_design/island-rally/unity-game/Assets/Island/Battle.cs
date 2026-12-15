@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Island
 {
-    public enum Result { Playing, Won, Lost }
+    public enum Result { Playing, Won, Lost, Finished }
 
     public sealed class Base
     {
@@ -34,6 +34,7 @@ namespace Island
     public sealed class Battle
     {
         public const int Hz = 20;
+        public const int CooldownTicks = Hz;
         public const int Blue = 1;
         public const int Max = 99;
         public readonly Stage Stage;
@@ -45,17 +46,24 @@ namespace Island
         public int Revision { get; private set; }
         public int LastCapture { get; private set; }
         public readonly int Level;
+        public bool Online => Level < 0;
+        public int Winner { get; private set; }
         readonly int[,] travel;
         readonly int[] nextMove;
+        readonly int[] readyAt;
         readonly int[] incoming;
 
-        public Battle(int level)
+        public Battle(int level) : this(Campaign.All[level], level) {}
+
+        internal Battle(Stage stage, int level = -1)
         {
             Level = level;
-            Stage = Campaign.All[level];
+            Stage = stage;
+            Started = Online;
             Bases = Array.ConvertAll(Stage.Ports, p => new Base(p));
             incoming = new int[Bases.Length];
             nextMove = new int[Stage.Factions+1];
+            readyAt = new int[Stage.Factions+1];
             for (int t = 2; t <= Stage.Factions; t++)
                 nextMove[t] = Stage.ThinkTicks + (t-2) * 7;
             travel = new int[Bases.Length,Bases.Length];
@@ -68,12 +76,22 @@ namespace Island
             }
         }
 
+        // 同一位玩家所有據點共用一次派兵冷卻，暫停模擬也會暫停冷卻。
+        public int ReadyIn(int team) => team>=1 && team<readyAt.Length ? Math.Max(0,readyAt[team]-Tick) : 0;
+        internal void SetCooldown(int team,int ticks) => readyAt[team]=Tick+ticks;
+
+        internal bool CanSend(int team, int from, int to)
+        {
+            return Result==Result.Playing && from!=to && team>=1 && team<=Stage.Factions &&
+                   (uint)from<Bases.Length && (uint)to<Bases.Length && ReadyIn(team)==0 &&
+                   Bases[from].Team==team && Bases[from].Count>=2;
+        }
+
         public bool Send(int team, int from, int to)
         {
-            if (Result != Result.Playing || from == to || team < 1 || team > Stage.Factions ||
-                (uint)from >= Bases.Length || (uint)to >= Bases.Length) return false;
+            if (!CanSend(team,from,to)) return false;
             var source = Bases[from];
-            if (source.Team != team || source.Count < 2) return false;
+            SetCooldown(team,CooldownTicks);
             Waves.Add(new Wave(team, from, to, Tick, travel[from,to], source.Count-1));
             source.Count = 1;
             Started = true;
@@ -119,6 +137,16 @@ namespace Island
             int alive = 0;
             foreach (var b in Bases) if (b.Team > 0) alive |= 1 << b.Team;
             foreach (var w in Waves) alive |= 1 << w.Team;
+            if (Online)
+            {
+                if ((alive & (alive-1)) == 0)
+                {
+                    Result = Result.Finished;
+                    for (int team = 1; team <= Stage.Factions; team++)
+                        if (alive == 1 << team) Winner = team;
+                }
+                return;
+            }
             if ((alive & (1 << Blue)) == 0) Result = Result.Lost;
             else if (alive == (1 << Blue)) Result = Result.Won;
             else for (int team = 2; team <= Stage.Factions; team++)
@@ -127,6 +155,40 @@ namespace Island
                 bool sent = Think(team);
                 nextMove[team] = Tick + (sent ? Stage.ThinkTicks : 10);
             }
+        }
+
+        internal void Withdraw(int team)
+        {
+            if (!Online || Result != Result.Playing) return;
+            Waves.RemoveAll(w => w.Team == team);
+            foreach (var b in Bases)
+            {
+                if (b.Team != team) continue;
+                b.Team = b.Growth = 0;
+                b.Count = Math.Min(7,b.Count);
+                Revision++;
+            }
+        }
+
+        internal void SetClock(int tick, int winner, bool finished)
+        {
+            Tick = tick;
+            Winner = winner;
+            Result = finished ? Result.Finished : Result.Playing;
+        }
+
+        internal void SetBase(int index, int team, int count)
+        {
+            var b = Bases[index];
+            if (b.Team != team)
+            {
+                b.Team = team;
+                b.Changed = Tick;
+                LastCapture = index;
+                Revision++;
+            }
+            if (b.Count > count) b.LastHit = Tick;
+            b.Count = count;
         }
 
         bool Think(int team)

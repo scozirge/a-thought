@@ -17,13 +17,16 @@ async function draw() {
   const rect = (x,y,w,h,r,c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
   const gradient = (a,b,id='g') => `<defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
   const star = 'M0 -10L3 -3.3 10 -3 4.5 2 6.3 9 0 5.5 -6.3 9 -4.5 2 -10 -3 -3 -3.3Z'
-  const signs = ['',star,'M0 -9L9 7H-9Z','M0 -10L8 0 0 10 -8 0Z','M-7 -7H7V7H-7Z']
   const paints = [
     ['#fffef3','#fff0bc','#c59251','#e8c280'],
     ['#369eff','#1460ed','#103699','#124dcc'],
     ['#ff7769','#f83f51','#b3263e','#e62c46'],
     ['#b588ff','#8945e9','#6129a9','#703ad2'],
-    ['#ffb940','#ff8014','#ba5415','#ea7115']
+    ['#ffb940','#ff8014','#ba5415','#ea7115'],
+    ['#84d857','#279441','#106642','#138444'],
+    ['#ff89ca','#e22c9b','#982568','#b71f7c'],
+    ['#3fe7e2','#008e9f','#005b7b','#007782'],
+    ['#dda876','#9b583c','#5f3931','#8c4937']
   ]
   paints.forEach(([a,b,low,base],i)=>{
     add('base'+i,100,100, gradient(a,b) +
@@ -31,17 +34,50 @@ async function draw() {
       dot(50,46,39,'url(#g)')+line('M21 32Q31 13 54 14','#ffffff66',3.3)+
       line('M61 15L64 16','#ffffff77',3))
     if (!i) return
-    add('flag'+i,70,60,
-      line('M16 55V9','#854e33',6)+line('M15 52V9','#f7cd75',2)+
-      path('M17 11C33 -1 43 21 62 10L58 23L63 36C43 48 36 25 17 38Z',b,'#fffff6',4)+
-      path('M17 11C33 -1 43 21 62 10L58 23L63 36C43 48 36 25 17 38Z',b)+
-      path('M17 11Q26 5 34 9L35 34Q26 32 17 38Z',a)+
-      path('M43 13Q52 16 62 10L58 23L63 36Q56 41 43 37Z',base)+
-      `<g transform="translate(36 22) rotate(8)">${path(signs[i],'white','white',1.5)}</g>`+
-      dot(16,7,5,'#875231')+dot(16,6,4.6,'#ffce58')+dot(15,5,2,'#fffac9'),3)
     add('orb'+i,32,34,oval(16,21,14,12,'#18365544')+dot(16,15,14,'#fffeeb')+dot(16,15,12,low)+
       dot(16,13,10.7,b)+dot(14,11,7.6,a)+dot(12,9,3.6,'white'))
   })
+  // 讓耳朵和花紋在小尺寸也容易辨識，頭像外緣保留一圈白邊。
+  const brown='#49303b', cream='#fff7e3'
+  const face='M12 60Q12 23 50 23Q88 23 88 60Q88 90 50 90Q12 90 12 60Z'
+  const pair = fn => fn(30)+fn(70)
+  const eyes=pair(x=>oval(x,55,4.6,6,brown)+dot(x-1.3,53,1.5,'white'))
+  const blush=pair(x=>oval(x+(x-50)*.18,66,6.8,3.7,'#ff8c98'))
+  const smile=line('M41 66Q45 73 50 65Q55 73 59 66',brown,3)
+  const nose=path('M46 60Q50 58 54 60L50 64Z',brown,brown,2)
+  const roundEars=(fill,inner)=>[19,81].map(x=>
+    dot(x,27,18,'white')+dot(x,27,14.6,brown)+dot(x,27,11.5,fill)+dot(x,27,7.5,inner)).join('')
+  const head=(i,fill,ears,marks,mouth,shape=face)=>add('animal'+i,100,100,
+    path(shape,fill,'white',11)+ears+path(shape,fill,brown,3.4)+marks+eyes+blush+mouth)
+  head(1,'#ffbf57','',
+    path('M16 33L19 21L30 30M84 33L81 21L70 30','#f48674')+
+    path('M23 76Q22 62 43 61Q50 49 57 61Q78 62 77 76Q68 89 50 88Q30 88 23 76',cream)+
+    line('M39 28L41 36M50 26V37M61 28L59 36','#de782d',5)+
+    line('M18 60L9 58M18 67L9 70M82 60L91 58M82 67L91 70',brown,2.6),
+    nose+smile,'M11 59L12 20Q13 9 22 13L39 25Q49 22 61 25L78 13Q87 9 88 20L89 59Q91 89 50 90Q9 89 11 59Z')
+  head(2,'#fffcf5','',line('M32 34L27 17M68 34L73 17','#ffaab9',9),
+    path('M46 60H54L50 64Z','#e86187','#e86187',2)+smile,
+    'M13 61Q13 46 22 37Q10 10 24 7Q36 3 42 32H58Q64 3 76 7Q90 10 78 37Q87 46 87 61Q90 90 50 90Q10 90 13 61Z')
+  head(3,'#fffdf8',roundEars('#37354b','#53485b'),
+    pair(x=>oval(x,55,11.5,14,'#393649')),nose+line('M43 68Q50 75 57 68',brown,3.3))
+  const mane='M31 17Q50 -5 69 17Q94 12 91 38Q106 56 89 68Q88 88 69 86Q51 102 31 86Q10 88 12 68Q-3 52 10 38Q7 12 31 17Z'
+  add('animal4',100,100,path(mane,'#ed7835','white',8)+path(mane,'#ed7835',brown,3)+
+    dot(26,32,10,'#ffce58')+dot(74,32,10,'#ffce58')+oval(50,54,31,29,'#ffce58')+
+    eyes+oval(50,66,16,12,cream)+nose+smile+oval(50,33,7,3,'#fff1ae'))
+  head(5,'#91e361','',oval(50,75,27,12,'#fffaca')+pair(x=>dot(x,40,12,cream)+dot(x,40,6,brown)+dot(x-2,38,2,'white')),
+    path('M20 49H80V62H20Z','#91e361')+line('M37 61Q50 74 63 61',brown,4),
+    'M10 61Q10 48 14 46Q9 20 28 19Q40 18 46 30H54Q60 18 72 19Q91 20 86 46Q90 48 90 61Q90 89 50 89Q10 89 10 61Z')
+  head(6,'#ffc3c4',roundEars('#ffafa9','#ff7288'),'',
+    oval(50,68,14,11,'#ff8791')+oval(45,68,2.3,4,'#95465a')+oval(55,68,2.3,4,'#95465a'))
+  head(7,'#334967','',path('M17 63Q16 30 36 36Q43 36 50 48Q58 36 64 36Q84 30 83 63Q82 86 50 86Q18 86 17 63Z',cream)+
+    line('M41 29L36 20M49 29V16M57 29L62 19','#334967',5),
+    path('M39 62Q50 53 61 62L50 71Z','#ffb62e','#f3941d',2))
+  head(8,'#bb7442',roundEars('#bb7442','#fbb682'),oval(50,67,16,13,'#ffe0ab')+
+    pair(x=>oval(x,43,5,2.5,'#ffe0ab')),nose+smile)
+  add('islet',360,144,oval(180,86,177,53,'#179ac562')+oval(180,77,172,51,'#e5fffe')+
+    oval(180,71,162,49,'#edb65c')+oval(180,64,162,47,'#ffe08c')+oval(181,55,143,42,'#fff2b8')+
+    oval(180,65,118,21,'#dfa95766')+oval(80,90,5,2,'#edb65c')+oval(93,94,4,1.8,'#edb65c')+
+    oval(224,99,5,2,'#edb65c')+oval(242,98,7,2.5,'#edb65c'))
   add('palm',100,100,
     oval(50,84,41,9,'#a06d392f')+oval(44,81,20,7,'#76521b3b')+
     path('M42 83Q57 62 42 33L48 30Q66 54 58 82Q53 89 42 83','#a8582e')+
@@ -78,7 +114,7 @@ async function draw() {
     line('M5 83Q22 89 37 85T74 86','#d8fffe',3)+
     path('M8 67L82 62 69 79 28 82Z','#b45d32')+
     path('M8 67L82 62 77 68 16 73Z','#fff4cd')+
-    line('M47 67V6','#73462d',4)+path('M47 5L29 11 47 15Z','#f6574a')+
+    line('M47 67V6','#73462d',4)+
     path('M43 17Q18 38 11 62L42 58Z','#ffffee')+
     path('M43 17Q29 42 32 60L43 58Z','#d5f2f4')+
     path('M51 26Q69 43 78 58L51 59Z','#ffbe39')+path('M51 26L62 58 51 59Z','#ff9541'))
@@ -102,6 +138,9 @@ async function draw() {
   const btn = (name,body) => add(name,48,48,body,3)
   btn('menu', [7,26].map(x=>[7,26].map(y=>rect(x,y,15,15,4,ink)).join('')).join(''))
   btn('restart',line('M10 18A16 16 0 1 1 11 34M9 7L9 20 22 20',ink,5.2))
+  btn('home',path('M4 23L24 5 44 23 39 23V42H29V29H19V42H9V23Z',ink,ink,3))
+  btn('solo',dot(24,13,10,'white')+rect(7,26,34,18,9,'white'))
+  btn('group',dot(14,16,8,'white')+dot(34,16,8,'white')+rect(0,27,23,14,7,'white')+rect(25,27,23,14,7,'white'))
   btn('pause',rect(10,7,10,34,4,ink)+rect(28,7,10,34,4,ink))
   btn('close',line('M10 10L38 38M38 10L10 38',ink,5))
   btn('check',line('M7 23L19 35 41 11','white',7))
@@ -117,14 +156,14 @@ async function draw() {
     path('M25 14H95Q95 76 60 80Q25 76 25 14Z','url(#g)','#e67c0f',3)+
     rect(22,8,76,12,6,'#ffdb37')+line('M27 12H75','#fff29d',5)+
     '<g transform="translate(60 44) scale(1.75)">'+path(star,'#fff9d4','#f5a611',1)+'</g>')
-  const glyphs = '0123456789第關選從藍旗拖到別區過了再試一次全部暫停繼續下完美'
+  const glyphs = '0123456789第關選從小貓拖到別區過了再試一次全部暫停繼續下完美戰略單機連線開房加入人你等待主始號離再局回間中已關閉找不到失敗滿經斷觀贏返回頁更多平手結束退出嗎'
   for(const ch of new Set(glyphs)){
     const digit = /[0-9]/.test(ch)
     items.push({name:ch, w:digit ? 72 : 108, h:112, digit})
   }
   const sheet=document.createElement('canvas')
   sheet.width=2048
-  sheet.height=1024
+  sheet.height=2048
   const ctx=sheet.getContext('2d')
   const frames=[]
   let x=3,y=3,row=0

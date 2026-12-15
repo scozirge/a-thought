@@ -1,6 +1,6 @@
 namespace Island
 {
-    // 座標以 1000 × 600 的海圖為準。0 無旗、1 藍星、2 紅三角、3 紫菱形、4 橘方塊。
+    // 座標以 1000 × 600 的海圖為準。單機 0 空地、1 藍貓、2 紅兔、3 紫貓熊、4 橘獅。
     public readonly struct Port
     {
         public readonly int X, Y, Team, Count;
