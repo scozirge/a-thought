@@ -4,6 +4,11 @@
 
 主畫面選「單機」或「連線」。單機共 10 關，連線可讓 2～8 人同場對戰。先選動物，每隻動物有固定的地盤顏色和派兵徽章。
 
+- **動物**　貓、狗、熊、獅子、企鵝。
+- **十二生肖**　鼠、牛、虎、兔、龍、蛇、馬、羊、猴、雞、狗、豬。
+
+狗在兩組共用，合計 16 隻。單機會記住分組和動物，電腦從同一組選其他角色。連線可跨組對戰，切換頁籤會保留自己選的角色，兩組的狗不能重複選。
+
 單機和連線都能配合視窗大小、手機旋轉和瀏海安全區調整畫面。每次派兵成功後，畫面上方中央的橘色時鐘會在 1 秒內轉一圈，出現綠色勾勾就能再派兵。同一人的地盤共用冷卻時間，其他玩家各自計時。單機暫停時冷卻也會停住。
 
 ## 開始玩
@@ -27,7 +32,7 @@
 
 ## 美術與設計稿
 
-遊戲採用第 03 款「山林色塊」。[原始插畫](design/doodle/03-grove.png)包含主畫面合照和 8 隻動物。等候室的座位顏色對應對戰時的地盤，頭像下方的數字是該地盤的小球總數。
+遊戲採用第 03 款「山林色塊」。[原始插畫](design/doodle/03-grove.png)包含主畫面合照與最初的 8 隻動物。這版保留合照和其中 6 隻角色，另外用 `scripts/animals.cjs` 繪製狗和其餘生肖。等候室的座位顏色對應對戰時的地盤，頭像下方的數字是該地盤的小球總數。
 
 [五款塗鴉版](design/doodle/index.html) 可在本機瀏覽器比較主畫面、單機第一關、8 人地圖與 8 隻動物。放大任一款後，可按「單機」或「連線」切換地圖，點小貓再點另一塊地，試看派兵和一秒冷卻。這是本機視覺預覽，會自動還原，不會開房或寫入存檔。左右方向鍵切換款式，Esc 返回比較。
 
@@ -59,10 +64,10 @@
 - 公開站使用 `scozirge/scozirge.github.io` 的 `main` 分支。將 `Builds/UnityWeb/index.html` 、`ThirdPartyLicenses/` 與該頁引用的 `Build/` 檔案原樣放進 `island-rally/`，保留既有雜湊檔案。從 `hatchbeasts` 建置課程目錄，發布後確認第十三週入口、遊戲載入和操作。可將 `ISLAND_URL` 設為公開遊戲網址執行瀏覽器測試。
 - `npm test` 以 .NET 9 SDK 測試規則和 2,000 場策略模擬。勝場僅用於比較版本與關卡配置，不能推估孩子實際的通關率。
 - 執行 `npm ci` 安裝測試工具。開啟本機網頁服務後，執行 `npm run test:web` 會在獨立的 Chrome 瀏覽器環境測試滑鼠、觸控、各關地圖、勝敗、重試與進度保存，截圖寫到 `artifacts/test`。
-- `npm run test:web -- fit` 檢查 13 種視窗尺寸的地圖、選關和暫停畫面，以及模擬手機安全區後的點擊位置。單機和連線測試還會比對據點周圍的實際畫面顏色與隊伍。`npm run test:web -- animals` 逐一測試 8 隻動物、派兵與記住選擇。
+- `npm run test:web -- fit` 檢查 13 種視窗尺寸的地圖、選關和暫停畫面，以及模擬手機安全區後的點擊位置。單機和連線測試還會比對據點周圍的實際畫面顏色與隊伍。`npm run test:web -- animals` 逐一測試 16 隻動物、派兵與記住選擇。
 - `npm run test:online` 使用兩個獨立瀏覽器環境實際連線，測試搶選相同動物、換選、開局限制和對戰。可執行 `npm run test:online -- 8` 測試滿房，測試只會加入自己建立的房間。
 - `npm run test:wake` 載入 WebGL 原始範本，模擬瀏覽器拒絕、延後、撤銷常亮與回前景的流程。
 - `npm run test:online -- 2 --idle` 測試等候室常亮和分頁暫停。以 `--reconnect` 代替 `--idle` 可測試加入者的連線中斷，加上 `--host` 則改測房主。`npm run test:online -- 8 --reconnect` 測試滿房恢復，`npm run test:online -- 2 --expire` 測試關掉分頁後的座位釋出。這些測試只中斷自己的測試頁連線。
 - `scripts/art.cjs` 從 `design/doodle/03-grove.png` 讀取插畫，加上向量標題、圖示與本機字型，產生 `art.png`、`frames.json` 與 Windows 啟動圖示 `Editor/Cat.png`。修改圖示或增加中文字後，在安裝 Chrome 的 Windows 上執行 `npm run art`，再重新建置。
 
-`Campaign.cs` 定義各關開局，`Battle.cs` 每秒模擬 20 步。玩家與電腦共用 `Send(team, from, to)`，規則可脫離 Unity 測試。`IslandGame.cs` 處理本機輸入與進度，`SeaMap.cs` 和 `BoardView.cs` 繪製色塊地圖、動物與小球。`MenuView.cs` 處理主畫面與等候室，`Match.cs` 管理座位、地圖和對局狀態，`IslandLink.cs` 使用 Photon Fusion 收送連線指令與狀態。為了相容舊存檔，Unity 內部的產品識別和原本的網站路徑均維持不變。
+`Roster.cs` 管理兩組動物的順序與單機對手，`Campaign.cs` 定義各關開局，`Battle.cs` 每秒模擬 20 步。玩家與電腦共用 `Send(team, from, to)`，規則可脫離 Unity 測試。`IslandGame.cs` 處理本機輸入與進度，`SeaMap.cs` 和 `BoardView.cs` 繪製色塊地圖、動物與小球。`MenuView.cs` 處理主畫面與等候室，`Match.cs` 管理座位、地圖和對局狀態，`IslandLink.cs` 使用 Photon Fusion 收送連線指令與狀態。為了相容舊存檔，Unity 內部的產品識別和原本的網站路徑均維持不變。

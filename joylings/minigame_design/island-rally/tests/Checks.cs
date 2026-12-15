@@ -78,17 +78,29 @@ static class Checks
 
     static void Animals()
     {
-        for(int animal=1;animal<=8;animal++)
+        var all=new HashSet<int>();
+        foreach(var group in new[]{Roster.Animals,Roster.Zodiac})
+        foreach(int animal in group)
         {
-            var b=new Battle(9,animal);
+            Require(all.Add(animal) || animal==Roster.Dog,"只有狗可以在兩組出現");
+            var b=new Battle(9,animal,group==Roster.Zodiac);
             Require(b.Animal(0)==0 && b.Animal(1)==animal,"單機選動物");
             var pool=new HashSet<int>();
-            for(int i=1;i<=8;i++) Require(pool.Add(b.Animal(i)),"電腦不撞色");
+            for(int i=1;i<=b.Stage.Factions;i++)
+                Require(Array.IndexOf(group,b.Animal(i))>=0 && pool.Add(b.Animal(i)),"電腦同組且不撞色");
         }
+        Require(Roster.Animals.Length==5 && Roster.Zodiac.Length==12 && all.Count==16,"角色清單");
+        var full=new Match();
+        for(int i=2;i<=8;i++) full.Join();
+        for(int i=1;i<=8;i++) Require(full.Pick(i,8+i),"角色編號大於座位數");
+        Require(full.Start(),"高編號角色開局");
+        var fullPeer=new Match();
+        Require(fullPeer.ReadFrame(full.Frame(1,8))==8 && fullPeer.Game.Animal(8)==16,"高編號角色同步");
         var m=new Match();
         var peer=new Match();
         m.Join();
-        Require(!m.Start() && !m.Pick(0,3) && !m.Pick(3,1) && !m.Pick(2,9),"尚未選角和無效選角");
+        Require(!m.Start() && !m.Pick(0,3) && !m.Pick(3,1) && !m.Pick(2,17),"尚未選角和無效選角");
+        Require(m.Pick(1,Roster.Dog) && !m.Pick(2,Roster.Dog) && m.Pick(1,0),"狗在兩組共用");
         Require(m.Pick(2,8) && !m.Start() && !m.Pick(1,8) && m.Owner(8)==2,"同一隻只能先到者取得");
         Require(m.Pick(1,2) && !m.Pick(2,2) && m.Animal(2)==8,"搶選失敗保留原動物");
         Require(m.Pick(2,0) && !m.Start() && m.Owner(8)==0 && m.Pick(2,7),"可以放回重選");

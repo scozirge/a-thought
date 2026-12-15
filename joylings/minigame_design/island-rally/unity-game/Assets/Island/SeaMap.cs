@@ -9,13 +9,15 @@ namespace Island
         public static readonly Color32 Paper = new(255,250,240,255);
         static readonly Color32[] Fills = {
             new(241,235,219,255), new(160,201,255,255), new(255,182,171,255), new(218,198,255,255),
-            new(255,218,136,255), new(186,230,171,255), new(255,197,223,255), new(156,237,234,255), new(222,189,156,255)
+            new(255,218,136,255), new(186,230,171,255), new(255,197,223,255), new(156,237,234,255), new(222,189,156,255),
+            new(195,211,221,255), new(167,170,240,255), new(255,177,105,255), new(118,218,174,255),
+            new(219,159,140,255), new(252,238,144,255), new(237,157,216,255), new(255,143,140,255)
         };
-        public static Color Team(int seat) => Fills[seat];
+        public static Color Team(int animal) => Fills[animal];
         readonly byte[] ids = new byte[Width*Height];
         readonly byte[] coverage = new byte[Width*Height];
         readonly Color32[] pixels = new Color32[Width*Height];
-        readonly Color32[,] colors = new Color32[Match.Capacity+1, 16];
+        readonly Color32[,] colors = new Color32[Fills.Length, 16];
         public readonly Texture2D Land = new Texture2D(Width,Height,TextureFormat.RGBA32,false);
         Stage current;
         int painted = -1;

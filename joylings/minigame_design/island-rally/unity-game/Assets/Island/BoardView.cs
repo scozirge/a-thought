@@ -22,8 +22,14 @@ namespace Island
         static readonly Color Teal = new Color32(16,155,107,255);
         static readonly Color Peach = SeaMap.Team(2);
         static readonly Color Veil = new Color32(24,55,35,108);
-        static readonly string[] Animals = {"","animal1","animal2","animal3","animal4","animal5","animal6","animal7","animal8"};
-        static readonly string[] Badges = {"","badge1","badge2","badge3","badge4","badge5","badge6","badge7","badge8"};
+        static readonly string[] Animals = SpriteNames("animal");
+        static readonly string[] Badges = SpriteNames("badge");
+        static string[] SpriteNames(string prefix)
+        {
+            var array=new string[Roster.Count+1];
+            for(int i=1;i<array.Length;i++) array[i]=prefix+i;
+            return array;
+        }
         static readonly string[] Digits = {"0","1","2","3","4","5","6","7","8","9"};
 
         void LoadArt()

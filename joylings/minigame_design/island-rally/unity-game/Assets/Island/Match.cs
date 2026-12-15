@@ -19,7 +19,7 @@ namespace Island
         public int Animal(int seat) => Present(seat) ? picks[seat] : 0;
         public int Owner(int animal)
         {
-            if(animal<1 || animal>Capacity) return 0;
+            if(animal<1 || animal>Roster.Count) return 0;
             for(int seat=1;seat<=Capacity;seat++) if(picks[seat]==animal) return seat;
             return 0;
         }
@@ -37,7 +37,7 @@ namespace Island
         // 房主依抵達順序裁決，換選失敗時保留原本的動物。0 代表放回。
         public bool Pick(int seat,int animal)
         {
-            if(!Waiting || !Present(seat) || animal<0 || animal>Capacity ||
+            if(!Waiting || !Present(seat) || animal<0 || animal>Roster.Count ||
                 picks[seat]==animal || Owner(animal)!=0) return false;
             picks[seat]=(byte)animal;
             PickRevision++;
@@ -207,7 +207,7 @@ namespace Island
                 byte animal=choices[i]=r.ReadByte();
                 bool occupied=(roster & (1<<(i-1)))!=0;
                 if(animal==0) { if(start!=0 && occupied) return 0; continue; }
-                if(!occupied || animal>Capacity || (used & (1<<animal))!=0) return 0;
+                if(!occupied || animal>Roster.Count || (used & (1<<animal))!=0) return 0;
                 used|=1<<animal;
             }
             if (start==0)

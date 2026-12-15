@@ -7,7 +7,7 @@ namespace Island
 {
     public sealed partial class IslandGame : MonoBehaviour
     {
-        const string ProgressKey = "islands.stars.v1", LevelKey = "islands.next.v1", MuteKey = "islands.mute", AnimalKey = "islands.animal";
+        const string ProgressKey = "islands.stars.v1", LevelKey = "islands.next.v1", MuteKey = "islands.mute", AnimalKey = "islands.animal", ZodiacKey = "islands.zodiac";
         const int Menu = -1, Restart = -2, Pause = -3, Close = -4, Sound = -5, Next = -6, Choose = 100;
         enum Page { Home, Animals, Rooms, Waiting, Game, Levels, Pause, Win, Loss, Exit, Winner }
         Page page, returnPage;
@@ -18,6 +18,7 @@ namespace Island
         bool holding, dragging, muted;
         Vector2 pointer, origin;
         int completed, soloAnimal;
+        bool soloZodiac,roomZodiac;
         float w, h, density, ui, token, marker;
         bool portrait;
         Vector2 center, mapScale;
@@ -26,7 +27,6 @@ namespace Island
         AudioSource speaker;
         AudioClip go, win, loss, flip, tap;
         const int None = -1000;
-        static readonly string[] TeamLabel = { "空地", "藍貓", "紅兔", "紫貓熊", "橘獅", "綠蛙", "粉豬", "青企鵝", "棕熊" };
 
         [Serializable]
         public class Control
@@ -43,7 +43,7 @@ namespace Island
             public int level, stars, choice, code, seat, members, animal, picked, round, winner, cooldown, cooldownMax;
             public float width,height;
             public string page, notice;
-            public bool started, muted, reconnecting;
+            public bool started, muted, reconnecting, zodiac;
             public List<Control> controls;
         }
 
@@ -92,8 +92,10 @@ namespace Island
             link=gameObject.AddComponent<IslandLink>();
             link.Changed=RoomChanged;
             link.Snapshot=SyncBoard;
-            soloAnimal=Mathf.Clamp(PlayerPrefs.GetInt(AnimalKey,1),1,Match.Capacity);
-            battle=new Battle(0,soloAnimal);
+            soloAnimal=PlayerPrefs.GetInt(AnimalKey,1);
+            if(!Roster.Valid(soloAnimal)) soloAnimal=1;
+            soloZodiac=Roster.IsZodiac(soloAnimal) || (soloAnimal==Roster.Dog && PlayerPrefs.GetInt(ZodiacKey,0)!=0);
+            battle=new Battle(0,soloAnimal,soloZodiac);
             Show(Page.Home);
         }
 
@@ -117,7 +119,7 @@ namespace Island
 
         void Load(int level, bool save = true)
         {
-            battle = new Battle(level,soloAnimal);
+            battle = new Battle(level,soloAnimal,soloZodiac);
             map.Load(battle);
             accumulator = 0;
             if (save)
@@ -458,13 +460,13 @@ namespace Island
             {
                 if (c.id<0 || c.id>=Choose) continue;
                 var b=battle.Bases[c.id];
-                c.label = TeamLabel[battle.Animal(b.Team)]+" "+b.Count+(c.id==selected?"，已選取":"");
+                c.label = Roster.Labels[battle.Animal(b.Team)]+" "+b.Count+(c.id==selected?"，已選取":"");
             }
             IslandView(JsonUtility.ToJson(new View {level=battle.Level+1,stars=completed,choice=selected,
                 cooldown=publishedCooldown,cooldownMax=Battle.CooldownTicks,
                 code=link.Code,seat=link.Seat,members=link.State==IslandLink.Phase.Joined?link.Match.Size:0,
                 animal=page==Page.Animals?soloAnimal:link.Match?.Animal(link.Seat)??soloAnimal,
-                picked=link.Match?.Picked??0,
+                picked=link.Match?.Picked??0,zodiac=ZodiacPage,
                 round=link.Match?.Round??0, winner=battle.Online?battle.Winner:0,notice=link.Notice,
                 reconnecting=link.Recovering,
                 width=w,height=h,page=page.ToString(),started=battle.Started,controls=controls,muted=muted}));

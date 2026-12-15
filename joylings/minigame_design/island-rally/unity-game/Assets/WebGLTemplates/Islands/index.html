@@ -113,7 +113,7 @@ window.drawControls = view => {
   cooldown.max = view.cooldownMax
   cooldown.value = view.cooldownMax - view.cooldown
   cooldown.setAttribute('aria-valuetext', view.cooldown ? '冷卻中' : '可以派兵')
-  for (const key of ['code', 'seat', 'members', 'animal', 'picked', 'round', 'winner', 'notice']) {
+  for (const key of ['code', 'seat', 'members', 'animal', 'picked', 'zodiac', 'round', 'winner', 'notice']) {
     access.dataset[key] = view[key] ?? ''
   }
 }
@@ -131,7 +131,7 @@ createUnityInstance(canvas, {
   dataUrl: 'Build/{{{ DATA_FILENAME }}}',
   frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
   codeUrl: 'Build/{{{ CODE_FILENAME }}}',
-  companyName: 'AThought', productName: 'Island Rally', productVersion: '1.2.0',
+  companyName: 'AThought', productName: 'Island Rally', productVersion: '1.3.0',
   autoSyncPersistentDataPath: true,
   devicePixelRatio: Math.min(2, window.devicePixelRatio || 1)
 }, p => document.querySelector('#load progress').value = p).then(game => {

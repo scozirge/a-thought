@@ -26,7 +26,7 @@ namespace Island.Editor
             EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene(path,true)};
             PlayerSettings.companyName = "AThought";
             PlayerSettings.productName = "Island Rally";
-            PlayerSettings.bundleVersion = "1.2.0";
+            PlayerSettings.bundleVersion = "1.3.0";
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.runInBackground = true;
             PlayerSettings.colorSpace = ColorSpace.Gamma;

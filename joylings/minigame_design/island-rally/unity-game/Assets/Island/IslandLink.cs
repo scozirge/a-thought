@@ -15,7 +15,7 @@ namespace Island
     public sealed class IslandLink : MonoBehaviour, INetworkRunnerCallbacks
     {
         // 選角快照與舊版不相容，分開配對避免同一局出現不同隊色。
-        const string Version="little-strategy-v5", Prefix="island-";
+        const string Version="little-strategy-v6", Prefix="island-";
         const byte Hello=1, Move=2, Goodbye=3, Pick=4;
         // 每次新入房隨機產生一把鑰匙，僅在此次連線及續接時使用。
         Guid key;
@@ -341,7 +341,7 @@ namespace Island
         public void PickAnimal(int animal)
         {
             if(State!=Phase.Joined || Recovering || !Match.Waiting || animal<0 ||
-                animal>Match.Capacity || !runner || !runner.IsRunning) return;
+                animal>Roster.Count || !runner || !runner.IsRunning) return;
             if(Host)
             {
                 if(Match.Pick(Seat,animal)) { Broadcast(); Changed?.Invoke(); }

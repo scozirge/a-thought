@@ -29,7 +29,7 @@ async function setup(browser,phone) {
     await snapshot(phone?'home-phone':'home')
     await hit(/^單機$/)
     await match('Animals')
-    assert.equal((await view()).buttons.filter(b=>b.name.startsWith('選')).length,8)
+    assert.equal((await view()).buttons.filter(b=>b.name.startsWith('選')).length,5)
     await snapshot(phone?'animals-phone':'animals')
     await hit(/^開始$/)
     await match('Game')
@@ -190,15 +190,21 @@ async function desktop(browser) {
 
 async function animals(browser) {
   const {page,view,match,hit,drag,snapshot,wait}=await setup(browser,false)
-  const names=['藍貓','紅兔','紫貓熊','橘獅','綠蛙','粉豬','青企鵝','棕熊']
+  const names=['藍貓','紅兔','紫狗','橘獅','綠蛇','粉豬','青企鵝','棕熊','灰鼠','靛牛','橙虎','翠龍','栗馬','黃羊','桃猴','朱雞']
+  const friends=[1,3,8,4,7], signs=[9,10,11,2,12,5,13,14,15,16,3,6]
   for(const [i,name] of names.entries()){
     await hit(/^暫停$/)
     await hit(/^主畫面$/)
     await hit(/^單機$/)
     await match('Animals')
+    const zodiac=!friends.includes(i+1)
+    await hit(zodiac?/^十二生肖$/:/^動物$/)
+    const options=(await view()).buttons.filter(b=>b.name.startsWith('選')).map(b=>b.name.slice(1))
+    assert.deepEqual(options,(zodiac?signs:friends).map(id=>names[id-1]))
     await hit(new RegExp('^選'+name+'$'))
     assert.equal((await view()).animal,String(i+1))
     if(i===1) await snapshot('animals-rabbit')
+    if(i===11) await snapshot('animals-dragon')
     await hit(/^開始$/)
     await match('Game')
     const game=await view()
@@ -222,15 +228,16 @@ async function animals(browser) {
   await match('Home')
   await hit(/^單機$/)
   await match('Animals')
-  assert.equal((await view()).animal,'8')
+  assert.equal((await view()).animal,'16')
+  assert.equal((await view()).zodiac,'true')
   await hit(/^開始$/)
   await hit(/選關/)
   await hit(/^第10關/)
   await match('Game',10)
   const final=await view()
-  assert(final.buttons[3].name.startsWith('棕熊'))
+  assert(final.buttons[3].name.startsWith('朱雞'))
   await checkColors(page,final.buttons.slice(3))
-  console.log('八種單機動物、地盤配色、派兵、冷卻、重來、換關和儲存選擇通過')
+  console.log('兩組共 16 種單機動物、地盤配色、派兵、冷卻、重來、換關和儲存選擇通過')
   await page.close()
 }
 
@@ -319,6 +326,12 @@ async function fit(browser) {
     await resize(width,height)
     await check()
     if(width===320 || width===480) await snapshot('animals-'+width+'x'+height)
+    await click(/^十二生肖$/,'Animals')
+    await page.waitForSelector('#access[data-zodiac="true"]',{state:'attached'})
+    await check()
+    if([280,320,360,480,768].includes(width)) await snapshot('signs-'+width+'x'+height)
+    await click(/^動物$/,'Animals')
+    await page.waitForSelector('#access[data-zodiac="false"]',{state:'attached'})
   }
   await click(/^開始$/,'Game')
   await click(/選關/,'Levels')

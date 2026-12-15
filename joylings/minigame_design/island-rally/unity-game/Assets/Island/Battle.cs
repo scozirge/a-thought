@@ -57,12 +57,8 @@ namespace Island
         readonly byte[] animals;
         public int Animal(int team) => animals[team];
 
-        public Battle(int level,int animal=1) : this(Campaign.All[level],new byte[]{0,1,2,3,4,5,6,7,8},level)
-        {
-            if(animal<1 || animal>=animals.Length) throw new ArgumentOutOfRangeException(nameof(animal));
-            animals[SoloPlayer]=(byte)animal;
-            animals[animal]=SoloPlayer;
-        }
+        public Battle(int level,int animal=1,bool? zodiac=null) :
+            this(Campaign.All[level],Roster.Solo(animal,zodiac??Roster.IsZodiac(animal)),level) {}
 
         internal Battle(Stage stage,byte[] choices,int level=-1)
         {

@@ -5,7 +5,7 @@ namespace Island
     public sealed partial class IslandGame
     {
         const int Home=-7, Solo=-8, Online=-9, Create=-10, BeginRound=-11, Leave=-12, Confirm=-13,
-            Rematch=-14, More=-15, StartSolo=-16, PickAnimal=200, Join=1000;
+            Rematch=-14, More=-15, StartSolo=-16, FriendsTab=-17, ZodiacTab=-18, PickAnimal=200, Join=1000;
         IslandLink link;
         int listPage;
         int MySeat => battle.Online ? link.Seat : 1;
@@ -15,9 +15,12 @@ namespace Island
         float HomeButtonHeight => Mathf.Max(50,68*Banner);
         float HomeTop => (h-411*Banner-2.25f*HomeButtonHeight)/2;
         bool Picker => page==Page.Animals || page==Page.Waiting;
-        float CardWidth => Mathf.Min((Picker?466:394)*ui,w-18);
-        float CardHeight => Mathf.Min((Picker?422:393)*ui,h-18);
-        float Row => Mathf.Min(68*ui,CardHeight/5.24f);
+        float CardWidth => Mathf.Min((Picker?540:394)*ui,w-18);
+        float CardHeight => Picker?Mathf.Min(548*ui,h-8):Mathf.Min(393*ui,h-18);
+        float Row => Picker?Mathf.Clamp(CardHeight/7.5f,48,70*ui):Mathf.Min(68*ui,CardHeight/5.24f);
+        bool ZodiacPage => page==Page.Animals ? soloZodiac : roomZodiac;
+        int[] VisibleAnimals => ZodiacPage ? Roster.Zodiac : Roster.Animals;
+        int lastFriend=1, lastSign=9;
 
         void RoomChanged()
         {
@@ -99,7 +102,22 @@ namespace Island
                 link.JoinRoom(id);
                 return true;
             }
-            if(Picker && id>PickAnimal && id<=PickAnimal+Match.Capacity)
+            if(Picker && (id==FriendsTab || id==ZodiacTab))
+            {
+                Play(tap);
+                bool zodiac=id==ZodiacTab;
+                if(page==Page.Animals)
+                {
+                    if(soloZodiac) lastSign=soloAnimal;
+                    else lastFriend=soloAnimal;
+                    soloZodiac=zodiac;
+                    soloAnimal=zodiac?lastSign:lastFriend;
+                }
+                else roomZodiac=zodiac;
+                Layout();
+                return true;
+            }
+            if(Picker && id>PickAnimal && id<=PickAnimal+Roster.Count)
             {
                 int animal=id-PickAnimal;
                 Play(tap);
@@ -115,10 +133,11 @@ namespace Island
                 case Solo: Show(Page.Animals); break;
                 case StartSolo:
                     PlayerPrefs.SetInt(AnimalKey,soloAnimal);
+                    PlayerPrefs.SetInt(ZodiacKey,soloZodiac?1:0);
                     PlayerPrefs.Save();
                     Load(Mathf.Clamp(PlayerPrefs.GetInt(LevelKey,0),0,Campaign.All.Length-1),false);
                     break;
-                case Online: link.Browse(); break;
+                case Online: roomZodiac=false; link.Browse(); break;
                 case Create: link.CreateRoom(); break;
                 case BeginRound: link.StartRound(); break;
                 case Leave: Show(Page.Exit); break;
@@ -142,24 +161,31 @@ namespace Island
                 Add(Online,"連線",x,y+bh*1.25f,bw,bh);
                 return true;
             }
-            if(page==Page.Rooms || Picker)
+            if(Picker)
+            {
+                bool solo=page==Page.Animals;
+                float topY=y-CardHeight/2+Row/2;
+                float tabs=Mathf.Min(CardWidth-8,275*ui);
+                Add(Home,solo?"主畫面":link.Host?"關閉房間":"離開房間",x-CardWidth/2+Row*.57f,topY,Row,Row);
+                Add(FriendsTab,"動物",x-tabs*.30f,topY+Row,tabs*.40f,Row);
+                Add(ZodiacTab,"十二生肖",x+tabs*.20f,topY+Row,tabs*.60f,Row);
+                for(int i=0;i<VisibleAnimals.Length;i++)
+                {
+                    int animal=VisibleAnimals[i];
+                    int owner=solo?0:link.Match.Owner(animal);
+                    if(!solo && (link.Recovering || (owner!=0 && owner!=link.Seat))) continue;
+                    var b=AnimalBox(i);
+                    Add(PickAnimal+animal,"選"+Roster.Labels[animal],b.center.x,b.center.y,b.width,b.height);
+                }
+                if(solo || link.CanStart)
+                    Add(solo?StartSolo:BeginRound,"開始",x,y+CardHeight/2-Row/2,Mathf.Min(285*ui,CardWidth*.72f),Row);
+                return true;
+            }
+            if(page==Page.Rooms)
             {
                 float bh=Row, topY=y-CardHeight/2+bh*.60f;
                 float last=y+CardHeight/2-bh*.64f;
-                Add(Home,page==Page.Waiting?(link.Host?"關閉房間":"離開房間"):"主畫面",x-CardWidth/2+bh*.64f,topY,52*ui,52*ui);
-                if(Picker)
-                {
-                    bool solo=page==Page.Animals;
-                    for(int animal=1;animal<=Match.Capacity;animal++)
-                    {
-                        int owner=solo?0:link.Match.Owner(animal);
-                        if(!solo && (link.Recovering || (owner!=0 && owner!=link.Seat))) continue;
-                        var b=AnimalBox(animal);
-                        Add(PickAnimal+animal,"選"+TeamLabel[animal],b.center.x,b.center.y,b.width,b.height);
-                    }
-                    if(solo || link.CanStart) Add(solo?StartSolo:BeginRound,"開始",x,last,CardWidth*.63f,bh*.9f);
-                    return true;
-                }
+                Add(Home,"主畫面",x-CardWidth/2+bh*.64f,topY,52*ui,52*ui);
                 if(link.State==IslandLink.Phase.Rooms)
                 {
                     listPage=Mathf.Min(listPage,Mathf.Max(0,(link.Rooms.Length-1)/3));
@@ -238,12 +264,33 @@ namespace Island
             }
         }
 
-        Rect AnimalBox(int animal)
+        // 直向依生肖順序排四欄，短橫向改成六欄。動物組第二列的兩隻置中。
+        Rect AnimalBox(int index)
         {
-            int i=animal-1;
-            float dx=CardWidth*.237f,dy=(CardHeight-Row*2.38f)/2;
-            float size=Mathf.Min(dx*.91f,dy*.83f);
-            return Box(w/2+dx*(i%4-1.5f),h/2+dy*(i/4-.5f)-.08f*Row,size,size);
+            int cols=ZodiacPage?(CardWidth>=394*ui && CardHeight<475*ui?6:4):3;
+            int rows=(VisibleAnimals.Length+cols-1)/cols;
+            int row=index/cols, count=Mathf.Min(cols,VisibleAnimals.Length-row*cols);
+            float dy=(CardHeight-3*Row)/rows;
+            float dx=Mathf.Min(CardWidth/cols,dy*1.35f);
+            float size=Mathf.Max(48,Mathf.Min(dx*.94f,dy*.88f));
+            return Box(w/2+dx*(index%cols-(count-1)/2f),h/2+Row/2+dy*(row-(rows-1)/2f)-dy*.035f,size,size);
+        }
+
+        void DrawTab(Control tab,string label,bool active,int other)
+        {
+            var b=tab.Bounds;
+            b.height*=.89f;
+            b.y+=tab.height*.055f;
+            Shape("pill",b,active?Ink:Pale);
+            float size=Mathf.Min(22*ui,b.height*.48f);
+            var p=b.center;
+            // 連線時切換分頁只瀏覽清單，原本的選擇會留在另一頁的頁籤上。
+            if(!active && other!=0)
+            {
+                Sprite(Animals[other],p.x-size*label.Length*.5f,p.y,size*1.35f,Color.white);
+                p.x+=size*.73f;
+            }
+            Label(label,p.x,p.y,size,active?Color.white:Ink);
         }
 
         void DrawPicker(float top)
@@ -262,10 +309,15 @@ namespace Island
                 Sprite("slash",countX+11*ui,top,9*ui,Color.white);
                 Number(link.Match.Size,countX+24*ui,top,21*ui,Color.white);
             }
-            for(int animal=1;animal<=Match.Capacity;animal++)
+            int other=solo?0:link.Match.Animal(link.Seat);
+            if(System.Array.IndexOf(VisibleAnimals,other)>=0) other=0;
+            DrawTab(controls[1],"動物",!ZodiacPage,other);
+            DrawTab(controls[2],"十二生肖",ZodiacPage,other);
+            for(int i=0;i<VisibleAnimals.Length;i++)
             {
-                var b=AnimalBox(animal);
-                float cx=b.center.x,cy=b.center.y,size=b.width;
+                int animal=VisibleAnimals[i];
+                var b=AnimalBox(i);
+                float cx=b.center.x,cy=b.center.y,size=Mathf.Min(b.width,Mathf.Max(42,b.width*1.22f-15*ui));
                 int owner=solo?0:link.Match.Owner(animal);
                 bool me=solo ? animal==soloAnimal : owner==link.Seat;
                 bool locked=owner!=0 && !me;
@@ -276,8 +328,9 @@ namespace Island
                 if(owner==1) Sprite("star",cx+size*.36f,cy-size*.38f,size*.34f,Orange);
                 if(me)
                 {
-                    Shape("pill",Box(cx,cy+size*.46f,41*ui,27*ui),Ink);
-                    Label("你",cx,cy+size*.46f,19*ui,Color.white);
+                    float tag=Mathf.Min(25*ui,size*.44f);
+                    Shape("pill",Box(cx,cy+size*.41f,tag*1.50f,tag),Ink);
+                    Label("你",cx,cy+size*.41f,Mathf.Min(19*ui,tag*.82f),Color.white);
                 }
                 else if(locked)
                 {
@@ -289,7 +342,7 @@ namespace Island
             if(solo || link.CanStart) Pill(controls[controls.Count-1],"開始",Ink,"play");
             else
             {
-                float bottom=h/2+CardHeight/2-Row*.64f;
+                float bottom=h/2+CardHeight/2-Row*.5f;
                 if(link.Recovering) WaitingDots("連線中",x,bottom,22*ui);
                 else if(link.Match.Animal(link.Seat)==0) Label("選動物",x,bottom,25*ui,Ink);
                 else WaitingDots(link.Match.Size<2?"等人加入":link.Match.Picked<link.Match.Size?"等大家選好":
