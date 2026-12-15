@@ -7,9 +7,9 @@ namespace Island
 {
     public sealed partial class IslandGame : MonoBehaviour
     {
-        const string ProgressKey = "islands.stars.v1", LevelKey = "islands.next.v1", MuteKey = "islands.mute", AnimalKey = "islands.animal", ZodiacKey = "islands.zodiac";
+        const string ProgressKey = "islands.stars.v1", LevelKey = "islands.next.v1", MuteKey = "islands.mute", SignKey = "islands.sign";
         const int Menu = -1, Restart = -2, Pause = -3, Close = -4, Sound = -5, Next = -6, Choose = 100;
-        enum Page { Home, Animals, Rooms, Waiting, Game, Levels, Pause, Win, Loss, Exit, Winner }
+        enum Page { Home, Signs, Rooms, Waiting, Game, Levels, Pause, Win, Loss, Exit, Winner }
         Page page, returnPage;
         Battle battle;
         SeaMap map;
@@ -17,8 +17,7 @@ namespace Island
         int selected = -1, down = -1, aim = -1, pressed;
         bool holding, dragging, muted;
         Vector2 pointer, origin;
-        int completed, soloAnimal;
-        bool soloZodiac,roomZodiac;
+        int completed, soloSign;
         float w, h, density, ui, token, marker;
         bool portrait;
         Vector2 center, mapScale;
@@ -40,10 +39,10 @@ namespace Island
         [Serializable]
         public class View
         {
-            public int level, stars, choice, code, seat, members, animal, picked, round, winner, cooldown, cooldownMax;
+            public int level, stars, choice, code, seat, members, sign, picked, round, winner, cooldown, cooldownMax;
             public float width,height;
             public string page, notice;
-            public bool started, muted, reconnecting, zodiac;
+            public bool started, muted, reconnecting;
             public List<Control> controls;
         }
 
@@ -92,10 +91,9 @@ namespace Island
             link=gameObject.AddComponent<IslandLink>();
             link.Changed=RoomChanged;
             link.Snapshot=SyncBoard;
-            soloAnimal=PlayerPrefs.GetInt(AnimalKey,1);
-            if(!Roster.Valid(soloAnimal)) soloAnimal=1;
-            soloZodiac=Roster.IsZodiac(soloAnimal) || (soloAnimal==Roster.Dog && PlayerPrefs.GetInt(ZodiacKey,0)!=0);
-            battle=new Battle(0,soloAnimal,soloZodiac);
+            soloSign=PlayerPrefs.GetInt(SignKey,1);
+            if(!Roster.Valid(soloSign)) soloSign=1;
+            battle=new Battle(0,soloSign);
             Show(Page.Home);
         }
 
@@ -119,7 +117,7 @@ namespace Island
 
         void Load(int level, bool save = true)
         {
-            battle = new Battle(level,soloAnimal,soloZodiac);
+            battle = new Battle(level,soloSign);
             map.Load(battle);
             accumulator = 0;
             if (save)
@@ -171,7 +169,7 @@ namespace Island
             float area=h-header-foot;
             portrait=area>w;
             center=new Vector2(w/2,header+area/2);
-            // 地圖可在兩軸分別調整，限制極端比例。數字和動物維持原來的形狀。
+            // 地圖可在兩軸分別調整，限制極端比例。數字和星座維持原來的形狀。
             float sx=(portrait?area:w)/1010, sy=(portrait?w:area)/606;
             float scale=Mathf.Min(sx,sy);
             mapScale=new Vector2(Mathf.Min(sx,scale*1.4f),Mathf.Min(sy,scale*1.4f));
@@ -185,7 +183,7 @@ namespace Island
                 float x=(pos.X-500)*mapScale.x, y=(pos.Y-300)*mapScale.y;
                 spots[i]=center+(portrait?new Vector2(y,-x):new Vector2(x,y));
                 marker=Mathf.Min(marker,(spots[i].y-header)*1.48f,(header+area-spots[i].y)*1.56f);
-                // 相鄰兩排要留出動物頭像的位置，點按範圍仍涵蓋地盤。
+                // 相鄰兩排要留出星座頭像的位置，點按範圍仍涵蓋地盤。
                 for(int j=0;j<i;j++)
                 {
                     var gap=spots[i]-spots[j];
@@ -382,7 +380,7 @@ namespace Island
                 if (selected>=0) Cancel();
                 else if(page==Page.Game) Show(battle.Online?Page.Exit:Page.Pause);
                 else if(page==Page.Exit) Show(Page.Game);
-                else if(page==Page.Rooms || page==Page.Waiting || page==Page.Winner || page==Page.Animals) link.Leave();
+                else if(page==Page.Rooms || page==Page.Waiting || page==Page.Winner || page==Page.Signs) link.Leave();
                 else if(page==Page.Pause || page==Page.Levels) Activate(Close);
             }
             bool start=Input.GetMouseButtonDown(0), stop=Input.GetMouseButtonUp(0);
@@ -460,13 +458,13 @@ namespace Island
             {
                 if (c.id<0 || c.id>=Choose) continue;
                 var b=battle.Bases[c.id];
-                c.label = Roster.Labels[battle.Animal(b.Team)]+" "+b.Count+(c.id==selected?"，已選取":"");
+                c.label = Roster.Labels[battle.Sign(b.Team)]+" "+b.Count+(c.id==selected?"，已選取":"");
             }
             IslandView(JsonUtility.ToJson(new View {level=battle.Level+1,stars=completed,choice=selected,
                 cooldown=publishedCooldown,cooldownMax=Battle.CooldownTicks,
                 code=link.Code,seat=link.Seat,members=link.State==IslandLink.Phase.Joined?link.Match.Size:0,
-                animal=page==Page.Animals?soloAnimal:link.Match?.Animal(link.Seat)??soloAnimal,
-                picked=link.Match?.Picked??0,zodiac=ZodiacPage,
+                sign=page==Page.Signs?soloSign:link.Match?.Sign(link.Seat)??soloSign,
+                picked=link.Match?.Picked??0,
                 round=link.Match?.Round??0, winner=battle.Online?battle.Winner:0,notice=link.Notice,
                 reconnecting=link.Recovering,
                 width=w,height=h,page=page.ToString(),started=battle.Started,controls=controls,muted=muted}));

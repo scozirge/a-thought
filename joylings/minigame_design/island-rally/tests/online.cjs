@@ -14,10 +14,10 @@ fs.mkdirSync(out,{recursive:true})
 const players = []
 const touchPages = new WeakSet()
 const errors = []
-const animals = ['藍貓','紅兔','紫狗','橘獅','綠蛇','粉豬','青企鵝','棕熊','灰鼠','靛牛','橙虎','翠龍','栗馬','黃羊','桃猴','朱雞']
-// 故意讓每人的座位與動物不同，確認地圖、控制權和重連不依賴動物編號。
-const choices=[12,1,8,7,16,10,4,3]
-const teams=choices.map(id=>animals[id-1])
+const signs=["牡羊座","金牛座","雙子座","巨蟹座","獅子座","處女座","天秤座","天蠍座","射手座","摩羯座","水瓶座","雙魚座"]
+// 故意讓每人的座位與星座不同，確認地圖、控制權和重連不依賴星座編號。
+const choices=[12,1,8,7,11,5,4,3]
+const teams=choices.map(id=>signs[id-1])
 const state = page=>page.locator('#access').evaluate(el=>({
   ...el.dataset, buttons:Array.from(el.children,c=>c.ariaLabel)
 }))
@@ -174,39 +174,30 @@ async function test(browser){
   const group=[host,...guests]
   const roster=await Promise.all(group.map(p=>wait(p,{page:'Waiting',members:count})))
   assert.equal(new Set(roster.map(s=>s.seat)).size,count)
-  assert(roster.every(s=>s.animal==='0' && !s.buttons.includes('開始')))
+  assert(roster.every(s=>s.sign==='0' && !s.buttons.includes('開始')))
   await photo(host,'pick')
-  // 從不同頁籤同時選狗，房間只能接受其中一人。
-  const tab=async(p,zodiac)=>{
-    await click(p,zodiac?'十二生肖':'動物')
-    await wait(p,{zodiac})
-  }
+  // 兩人同時點選雙子座，只有一人能選到。
+  for(const player of roster) assert.deepEqual(player.buttons.filter(b=>b.startsWith('選')),signs.map(n=>'選'+n))
   const pair=count>2?[guests[0],guests[1]]:[host,guests[0]]
-  await tab(pair[1],true)
-  await Promise.all(pair.map(p=>p.getByRole('button',{name:'選紫狗'}).evaluate(b=>b.click())))
+  await Promise.all(pair.map(p=>p.getByRole('button',{name:'選雙子座'}).evaluate(b=>b.click())))
   await Promise.all(group.map(p=>wait(p,{picked:1})))
   const taken=await Promise.all(pair.map(p=>state(p)))
-  assert.equal(taken.filter(s=>s.animal==='3').length,1)
-  const owner=taken.findIndex(s=>s.animal==='3')
-  assert(!taken[1-owner].buttons.includes('選紫狗'))
-  await click(pair[owner],'選紫狗')
-  await Promise.all(group.map(p=>wait(p,{picked:0,button:'選紫狗'})))
-  await tab(host,true)
-  await tab(guests[0],true)
-  await click(host,'選粉豬')
+  assert.equal(taken.filter(s=>s.sign==='3').length,1)
+  const owner=taken.findIndex(s=>s.sign==='3')
+  assert(!taken[1-owner].buttons.includes('選雙子座'))
+  await click(pair[owner],'選雙子座')
+  await Promise.all(group.map(p=>wait(p,{picked:0,button:'選雙子座'})))
+  await click(host,'選處女座')
   await wait(guests[0],{picked:1})
-  assert(!(await state(guests[0])).buttons.includes('選粉豬'))
-  await tab(host,false)
-  await wait(host,{animal:6,picked:1})
-  await tab(host,true)
-  await click(host,'選翠龍')
-  await wait(guests[0],{button:'選粉豬'})
+  assert(!(await state(guests[0])).buttons.includes('選處女座'))
+  await wait(host,{sign:6,picked:1})
+  await click(host,'選雙魚座')
+  await wait(guests[0],{button:'選處女座'})
   assert(!(await state(host)).buttons.includes('開始'))
-  await Promise.all(guests.map((p,i)=>tab(p,!([1,3,4,7,8].includes(choices[Number(roster[i+1].seat)-1])))))
   await Promise.all(guests.map((p,i)=>click(p,'選'+teams[Number(roster[i+1].seat)-1])))
-  await Promise.all(group.map((p,i)=>wait(p,{animal:choices[Number(roster[i].seat)-1],picked:count})))
+  await Promise.all(group.map((p,i)=>wait(p,{sign:choices[Number(roster[i].seat)-1],picked:count})))
   await wait(host,{button:'開始'})
-  console.log('跨組搶選狗、放回、換角、全員選好後才可開始通過')
+  console.log('搶選雙子座、放回、換角、全員選好後才可開始通過')
   await photo(host,'waiting')
   await photo(guests[0],'waiting-phone')
   await click(host,'開始')
@@ -230,7 +221,7 @@ async function test(browser){
     const guest=guests[0]
     const sameRoom=async()=> {
       for(const [i,p] of group.entries()) {
-        await wait(p,{page:'Game',code,members:count,seat:roster[i].seat,animal:choices[Number(roster[i].seat)-1],round:boards[i].round,reconnecting:false})
+        await wait(p,{page:'Game',code,members:count,seat:roster[i].seat,sign:choices[Number(roster[i].seat)-1],round:boards[i].round,reconnecting:false})
       }
       // 不能只比對舊畫面，確認房主的更新仍持續傳入。
       const current=(await state(guest)).buttons[1]
@@ -278,9 +269,9 @@ async function test(browser){
   await send(host,0,boards[0].buttons.length-2)
   assert(Number((await state(host)).cooldown)>0,'房主派兵冷卻')
   await photo(host,'moving')
-  await Promise.all(group.map(p=>p.waitForFunction(([n,animal,hostAnimal])=>{
+  await Promise.all(group.map(p=>p.waitForFunction(([n,sign,hostSign])=>{
     const b=document.querySelector('#access').children
-    return b[b.length-1].ariaLabel.startsWith(hostAnimal) && b[n+2].ariaLabel.startsWith(animal)
+    return b[b.length-1].ariaLabel.startsWith(hostSign) && b[n+2].ariaLabel.startsWith(sign)
   },[count,teams[seat-1],teams[0]],{timeout:40000})))
   console.log('房主與加入者雙向派兵、所有畫面同步易手通過')
   if(count>2) {
@@ -311,8 +302,8 @@ async function test(browser){
   assert.equal(winner.winner,'1')
   await photo(host,'winner')
   await click(host,'回房間')
-  await wait(guests[0],{page:'Waiting',members:2,animal:choices[seat-1],picked:2})
-  await wait(host,{button:'開始',animal:12})
+  await wait(guests[0],{page:'Waiting',members:2,sign:choices[seat-1],picked:2})
+  await wait(host,{button:'開始',sign:12})
   await click(host,'開始')
   await wait(guests[0],{page:'Game',round:2})
   await field(host,2)
@@ -329,8 +320,7 @@ async function test(browser){
     await click(host,'回房間')
     await wait(host,{page:'Waiting',members:1})
     await join(guests[0],code)
-    await tab(host,false)
-    await wait(host,{page:'Waiting',members:2,picked:1,button:'選藍貓'})
+    await wait(host,{page:'Waiting',members:2,picked:1,button:'選牡羊座'})
     assert(!(await state(host)).buttons.includes('開始'))
   }
   await click(host,'關閉房間')
@@ -353,7 +343,7 @@ async function test(browser){
     console.log('房主及加入者離開後解除防休眠通過')
   }
   await click(host,'單機')
-  await wait(host,{page:'Animals',animal:1})
+  await wait(host,{page:'Signs',sign:1})
   await click(host,'開始')
   await wait(host,{page:'Game',level:1,stars:0,seat:0,started:false})
   console.log('勝負同步、同房再開、依剩餘兩人重排、離開與單機進度隔離通過')

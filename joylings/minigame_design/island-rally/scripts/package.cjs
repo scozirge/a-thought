@@ -11,6 +11,14 @@ if (windows) {
   const files = [...html.matchAll(/'Build\/([^']+)'|"Build\/([^"]+)"/g)]
   if(files.length!==4) throw Error('Unity 載入檔不完整')
   for(const f of files) fs.accessSync(path.join(dir,'Build',f[1]||f[2]))
+  const {faces,badges,palette}=require('./signs.cjs')
+  const cards=Object.entries(palette).map(([name,rgb],i)=>
+    '<button style="--tint:rgb('+rgb+')" aria-pressed="false">'+
+    '<svg aria-hidden="true" viewBox="-6 -17 132 132"><g>'+faces[i]+'</g></svg><span>'+name+'</span>'+
+    '<template><svg><g>'+badges[i]+'</g></svg></template></button>')
+  const demo=fs.readFileSync(path.join(__dirname,'demos.html'),'utf8')
+  fs.mkdirSync(path.join(dir,'demos'),{recursive:true})
+  fs.writeFileSync(path.join(dir,'demos/index.html'),demo.replace('<!--signs-->',cards.join('\n')))
   fs.copyFileSync(path.join(__dirname,'serve.cjs'),path.join(dir,'serve.cjs'))
   fs.copyFileSync(path.join(root,'START.cmd'),path.join(dir,'START.cmd'))
 }

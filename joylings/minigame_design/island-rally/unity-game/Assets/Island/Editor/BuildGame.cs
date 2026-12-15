@@ -26,7 +26,7 @@ namespace Island.Editor
             EditorBuildSettings.scenes = new[]{new EditorBuildSettingsScene(path,true)};
             PlayerSettings.companyName = "AThought";
             PlayerSettings.productName = "Island Rally";
-            PlayerSettings.bundleVersion = "1.3.0";
+            PlayerSettings.bundleVersion = "1.4.0";
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.runInBackground = true;
             PlayerSettings.colorSpace = ColorSpace.Gamma;
@@ -50,10 +50,10 @@ namespace Island.Editor
             }
             else
             {
-                var cat = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Island/Editor/Cat.png");
-                if (!cat) throw new FileNotFoundException("找不到小貓圖示，請先執行 npm run art");
+                var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Island/Editor/Star.png");
+                if (!icon) throw new FileNotFoundException("找不到星座圖示，請先執行 npm run art");
                 var sizes = PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application);
-                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, Array.ConvertAll(sizes, _ => cat), IconKind.Application);
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, Array.ConvertAll(sizes, _ => icon), IconKind.Application);
             }
             var output = web ? "../Builds/UnityWeb" : "../Builds/Windows/IslandRally.exe";
             var report = BuildPipeline.BuildPlayer(new[]{path}, Path.GetFullPath(output), target, BuildOptions.None);

@@ -3,7 +3,7 @@ using System.IO;
 
 namespace Island
 {
-    // 座位 1 固定給房主。局中離開時保留其他人的動物與出生位置。
+    // 座位 1 固定給房主。局中離開時保留其他人的星座與出生位置。
     public sealed class Match
     {
         public const int Capacity = 8;
@@ -16,11 +16,11 @@ namespace Island
         int lineup, lastFrame;
         readonly byte[] picks = new byte[Capacity+1];
         public int PickRevision { get; private set; }
-        public int Animal(int seat) => Present(seat) ? picks[seat] : 0;
-        public int Owner(int animal)
+        public int Sign(int seat) => Present(seat) ? picks[seat] : 0;
+        public int Owner(int sign)
         {
-            if(animal<1 || animal>Roster.Count) return 0;
-            for(int seat=1;seat<=Capacity;seat++) if(picks[seat]==animal) return seat;
+            if(sign<1 || sign>Roster.Count) return 0;
+            for(int seat=1;seat<=Capacity;seat++) if(picks[seat]==sign) return seat;
             return 0;
         }
 
@@ -34,12 +34,12 @@ namespace Island
             }
         }
 
-        // 房主依抵達順序裁決，換選失敗時保留原本的動物。0 代表放回。
-        public bool Pick(int seat,int animal)
+        // 房主依抵達順序裁決，換選失敗時保留原本的星座。0 代表放回。
+        public bool Pick(int seat,int sign)
         {
-            if(!Waiting || !Present(seat) || animal<0 || animal>Roster.Count ||
-                picks[seat]==animal || Owner(animal)!=0) return false;
-            picks[seat]=(byte)animal;
+            if(!Waiting || !Present(seat) || sign<0 || sign>Roster.Count ||
+                picks[seat]==sign || Owner(sign)!=0) return false;
+            picks[seat]=(byte)sign;
             PickRevision++;
             return true;
         }
@@ -166,8 +166,8 @@ namespace Island
             w.Write((byte)Members);
             w.Write(Round);
             w.Write((byte)(Waiting?0:lineup));
-            // 局中離房仍保留該局的圖像，回房後就釋放，不佔新玩家的動物。
-            for(int i=1;i<=Capacity;i++) w.Write((byte)(Waiting?picks[i]:Game.Animal(i)));
+            // 局中離房仍保留該局的圖像，回房後就釋放，不佔新玩家的星座。
+            for(int i=1;i<=Capacity;i++) w.Write((byte)(Waiting?picks[i]:Game.Sign(i)));
             if (Waiting) return buf.ToArray();
             w.Write(Game.Tick);
             w.Write((byte)(Finished ? Game.Winner : 255));
@@ -204,11 +204,11 @@ namespace Island
             int used=0, roster=start==0?mask:start;
             for(int i=1;i<=Capacity;i++)
             {
-                byte animal=choices[i]=r.ReadByte();
+                byte sign=choices[i]=r.ReadByte();
                 bool occupied=(roster & (1<<(i-1)))!=0;
-                if(animal==0) { if(start!=0 && occupied) return 0; continue; }
-                if(!occupied || animal>Roster.Count || (used & (1<<animal))!=0) return 0;
-                used|=1<<animal;
+                if(sign==0) { if(start!=0 && occupied) return 0; continue; }
+                if(!occupied || sign>Roster.Count || (used & (1<<sign))!=0) return 0;
+                used|=1<<sign;
             }
             if (start==0)
             {
@@ -219,7 +219,7 @@ namespace Island
             {
                 if (Count(start)<2 || (mask&start)!=mask || bytes.Length<header+12) return 0;
                 Battle game=(Game==null || round!=Round || lineup!=start) ? new Battle(Map(start),choices) : Game;
-                for(int i=1;i<=Capacity;i++) if(game.Animal(i)!=choices[i]) return 0;
+                for(int i=1;i<=Capacity;i++) if(game.Sign(i)!=choices[i]) return 0;
                 int tick=r.ReadInt32(),winner=r.ReadByte();
                 int acknowledged=r.ReadInt32(), remaining=r.ReadByte();
                 int first=(int)r.BaseStream.Position, end=first+game.Bases.Length*2;

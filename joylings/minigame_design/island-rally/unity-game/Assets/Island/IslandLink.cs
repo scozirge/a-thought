@@ -15,7 +15,7 @@ namespace Island
     public sealed class IslandLink : MonoBehaviour, INetworkRunnerCallbacks
     {
         // 選角快照與舊版不相容，分開配對避免同一局出現不同隊色。
-        const string Version="little-strategy-v6", Prefix="island-";
+        const string Version="little-strategy-v7", Prefix="island-";
         const byte Hello=1, Move=2, Goodbye=3, Pick=4;
         // 每次新入房隨機產生一把鑰匙，僅在此次連線及續接時使用。
         Guid key;
@@ -338,13 +338,13 @@ namespace Island
         }
 
         ReliableKey Key() => ReliableKey.FromInts(0x49534c44,++message,0,0);
-        public void PickAnimal(int animal)
+        public void PickSign(int sign)
         {
-            if(State!=Phase.Joined || Recovering || !Match.Waiting || animal<0 ||
-                animal>Roster.Count || !runner || !runner.IsRunning) return;
+            if(State!=Phase.Joined || Recovering || !Match.Waiting || sign<0 ||
+                sign>Roster.Count || !runner || !runner.IsRunning) return;
             if(Host)
             {
-                if(Match.Pick(Seat,animal)) { Broadcast(); Changed?.Invoke(); }
+                if(Match.Pick(Seat,sign)) { Broadcast(); Changed?.Invoke(); }
                 return;
             }
             // 送出明確的目標，含回合與遞增序號，舊封包不能改掉新選擇。
@@ -352,7 +352,7 @@ namespace Island
             data[0]=Pick;
             BitConverter.GetBytes(Match.Round).CopyTo(data,1);
             BitConverter.GetBytes(++order).CopyTo(data,5);
-            data[9]=(byte)animal;
+            data[9]=(byte)sign;
             runner.SendReliableDataToServer(Key(),data);
         }
 

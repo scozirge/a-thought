@@ -2,28 +2,30 @@ using System;
 
 namespace Island
 {
-    // 角色編號與座位編號分開。兩組的狗共用同一個編號和隊色。
     public static class Roster
     {
-        public const int Dog=3;
-        public static readonly int[] Animals={1,Dog,8,4,7};
-        public static readonly int[] Zodiac={9,10,11,2,12,5,13,14,15,16,Dog,6};
         public static readonly string[] Labels={
-            "空地","藍貓","紅兔","紫狗","橘獅","綠蛇","粉豬","青企鵝","棕熊",
-            "灰鼠","靛牛","橙虎","翠龍","栗馬","黃羊","桃猴","朱雞"
+            "空地","牡羊座","金牛座","雙子座","巨蟹座","獅子座","處女座",
+            "天秤座","天蠍座","射手座","摩羯座","水瓶座","雙魚座"
         };
         public static int Count => Labels.Length-1;
-        public static bool Valid(int animal) => animal>0 && animal<=Count;
-        public static bool IsZodiac(int animal) => Array.IndexOf(Animals,animal)<0;
+        public static bool Valid(int sign) => sign>0 && sign<=Count;
 
-        public static byte[] Solo(int animal,bool zodiac)
+        // 依近似色分組。單機每關輪換對手，優先從不同色系出場。
+        static readonly byte[,] Colors={
+            {1,4,8}, {11,2,7}, {5,10,9}, {3,6,12}
+        };
+        public static byte[] Solo(int sign,int level)
         {
-            var group=zodiac?Zodiac:Animals;
-            if(Array.IndexOf(group,animal)<0) throw new ArgumentOutOfRangeException(nameof(animal));
-            var choices=new byte[group.Length+1];
-            choices[1]=(byte)animal;
-            int next=2;
-            foreach(int other in group) if(other!=animal) choices[next++]=(byte)other;
+            if(!Valid(sign)) throw new ArgumentOutOfRangeException(nameof(sign));
+            int group=0;
+            for(int i=0;i<Colors.GetLength(0);i++)
+                for(int j=0;j<Colors.GetLength(1);j++)
+                    if(Colors[i,j]==sign) group=i;
+            var choices=new byte[Campaign.All[level].Factions+1];
+            choices[1]=(byte)sign;
+            for(int team=2;team<choices.Length;team++)
+                choices[team]=Colors[(group+team-1)%Colors.GetLength(0),level%Colors.GetLength(1)];
             return choices;
         }
     }

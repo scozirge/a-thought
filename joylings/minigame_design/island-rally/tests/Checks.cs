@@ -76,45 +76,43 @@ static class Checks
         for(int i=1;i<=Match.Capacity;i++) if(m.Present(i)) Require(m.Pick(i,i),"各自選角");
     }
 
-    static void Animals()
+    static void Signs()
     {
-        var all=new HashSet<int>();
-        foreach(var group in new[]{Roster.Animals,Roster.Zodiac})
-        foreach(int animal in group)
+        Require(Roster.Count==12 && new HashSet<string>(Roster.Labels).Count==13,"十二星座與空地");
+        for(int sign=1;sign<=Roster.Count;sign++)
+        for(int level=0;level<Campaign.All.Length;level++)
         {
-            Require(all.Add(animal) || animal==Roster.Dog,"只有狗可以在兩組出現");
-            var b=new Battle(9,animal,group==Roster.Zodiac);
-            Require(b.Animal(0)==0 && b.Animal(1)==animal,"單機選動物");
+            var b=new Battle(level,sign);
+            Require(b.Sign(0)==0 && b.Sign(1)==sign,"單機選星座");
             var pool=new HashSet<int>();
             for(int i=1;i<=b.Stage.Factions;i++)
-                Require(Array.IndexOf(group,b.Animal(i))>=0 && pool.Add(b.Animal(i)),"電腦同組且不撞色");
+                Require(Roster.Valid(b.Sign(i)) && pool.Add(b.Sign(i)),"每關對手都不重複");
         }
-        Require(Roster.Animals.Length==5 && Roster.Zodiac.Length==12 && all.Count==16,"角色清單");
         var full=new Match();
         for(int i=2;i<=8;i++) full.Join();
-        for(int i=1;i<=8;i++) Require(full.Pick(i,8+i),"角色編號大於座位數");
+        for(int i=1;i<=8;i++) Require(full.Pick(i,4+i),"角色編號大於座位數");
         Require(full.Start(),"高編號角色開局");
         var fullPeer=new Match();
-        Require(fullPeer.ReadFrame(full.Frame(1,8))==8 && fullPeer.Game.Animal(8)==16,"高編號角色同步");
+        Require(fullPeer.ReadFrame(full.Frame(1,8))==8 && fullPeer.Game.Sign(8)==12,"高編號角色同步");
         var m=new Match();
         var peer=new Match();
         m.Join();
-        Require(!m.Start() && !m.Pick(0,3) && !m.Pick(3,1) && !m.Pick(2,17),"尚未選角和無效選角");
-        Require(m.Pick(1,Roster.Dog) && !m.Pick(2,Roster.Dog) && m.Pick(1,0),"狗在兩組共用");
-        Require(m.Pick(2,8) && !m.Start() && !m.Pick(1,8) && m.Owner(8)==2,"同一隻只能先到者取得");
-        Require(m.Pick(1,2) && !m.Pick(2,2) && m.Animal(2)==8,"搶選失敗保留原動物");
+        Require(!m.Start() && !m.Pick(0,3) && !m.Pick(3,1) && !m.Pick(2,13),"尚未選角和無效選角");
+        Require(m.Pick(1,12) && !m.Pick(2,12) && m.Pick(1,0),"雙魚座不可重複選取");
+        Require(m.Pick(2,8) && !m.Start() && !m.Pick(1,8) && m.Owner(8)==2,"同一星座只能先到者取得");
+        Require(m.Pick(1,2) && !m.Pick(2,2) && m.Sign(2)==8,"搶選失敗保留原星座");
         Require(m.Pick(2,0) && !m.Start() && m.Owner(8)==0 && m.Pick(2,7),"可以放回重選");
         var bytes=m.Frame(1,2);
         bytes[12]=bytes[11];
         Require(peer.ReadFrame(bytes)==0 && peer.Picked==0,"拒絕重複的選角快照");
-        Require(peer.ReadFrame(m.Frame(1,2))==2 && peer.Animal(1)==2 && peer.Animal(2)==7,"選角同步");
-        Require(m.Start() && !m.Pick(1,3) && m.Game.Animal(1)==2 && m.Game.Animal(2)==7,"開局鎖定動物");
-        Require(peer.ReadFrame(m.Frame(2,2),true)==2 && peer.Game.Animal(2)==7,"重連後保留動物");
-        Require(m.Order(2,1,1,1,2) && m.Game.Animal(m.Game.Waves[0].Team)==7,"移動徽章使用正確動物");
+        Require(peer.ReadFrame(m.Frame(1,2))==2 && peer.Sign(1)==2 && peer.Sign(2)==7,"選角同步");
+        Require(m.Start() && !m.Pick(1,3) && m.Game.Sign(1)==2 && m.Game.Sign(2)==7,"開局鎖定星座");
+        Require(peer.ReadFrame(m.Frame(2,2),true)==2 && peer.Game.Sign(2)==7,"重連後保留星座");
+        Require(m.Order(2,1,1,1,2) && m.Game.Sign(m.Game.Waves[0].Team)==7,"移動徽章使用正確星座");
         m.Leave(2);
         m.Game.Step();
         m.Return();
-        Require(m.Animal(1)==2 && m.Join()==2 && !m.Start() && m.Pick(2,7),"回房保留選擇並釋出離房者的動物");
+        Require(m.Sign(1)==2 && m.Join()==2 && !m.Start() && m.Pick(2,7),"回房保留選擇並釋出離房者的星座");
         Console.WriteLine("單機選角、搶選、換角、準備、連線同步、重連及離房釋放通過");
     }
 
@@ -229,7 +227,7 @@ static class Checks
             m.Return();
             Require(guest.ReadFrame(m.Frame(6,size))==size && guest.Waiting && m.Size==2,"一起回房");
             Require(m.Start() && m.Round==2 && m.Game.Bases.Length==9 && m.Game.Bases[1].Team==size &&
-                    !m.Order(size,1,5,1,0),"重排地圖、保留動物、拒收上局訊息");
+                    !m.Order(size,1,5,1,0),"重排地圖、保留星座、拒收上局訊息");
             m.Leave(size);
             m.Game.Step();
             Require(m.Finished && m.Game.Winner==1,"剩下的玩家獲勝");
@@ -253,7 +251,7 @@ static class Checks
     public static void Main()
     {
         Rules();
-        Animals();
+        Signs();
         Cooldown();
         Rooms();
         Require(Campaign.All.Length==10, "關卡數");

@@ -1,6 +1,6 @@
 namespace Island
 {
-    // 座標以 1000 × 600 的海圖為準。單機 0 空地、1 藍貓、2 紅兔、3 紫貓熊、4 橘獅。
+    // 座標以 1000 × 600 的海圖為準。單機 0 空地、1 玩家、2 起為電腦，星座另由 Roster 配置。
     public readonly struct Port
     {
         public readonly int X, Y, Team, Count;

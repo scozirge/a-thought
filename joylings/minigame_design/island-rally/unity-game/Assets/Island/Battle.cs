@@ -53,16 +53,16 @@ namespace Island
         readonly int[] readyAt;
         readonly int[] incoming;
 
-        // 座位決定控制權、出生位置與難度。動物只決定頭像、隊色和行進徽章。
-        readonly byte[] animals;
-        public int Animal(int team) => animals[team];
+        // 座位決定控制權、出生位置與難度。星座只決定頭像、隊色和行進徽章。
+        readonly byte[] signs;
+        public int Sign(int team) => signs[team];
 
-        public Battle(int level,int animal=1,bool? zodiac=null) :
-            this(Campaign.All[level],Roster.Solo(animal,zodiac??Roster.IsZodiac(animal)),level) {}
+        public Battle(int level,int sign=1) :
+            this(Campaign.All[level],Roster.Solo(sign,level),level) {}
 
         internal Battle(Stage stage,byte[] choices,int level=-1)
         {
-            animals=(byte[])choices.Clone();
+            signs=(byte[])choices.Clone();
             Level = level;
             Stage = stage;
             Started = Online;

@@ -5,7 +5,7 @@ namespace Island
     public sealed partial class IslandGame
     {
         const int Home=-7, Solo=-8, Online=-9, Create=-10, BeginRound=-11, Leave=-12, Confirm=-13,
-            Rematch=-14, More=-15, StartSolo=-16, FriendsTab=-17, ZodiacTab=-18, PickAnimal=200, Join=1000;
+            Rematch=-14, More=-15, StartSolo=-16, PickSign=200, Join=1000;
         IslandLink link;
         int listPage;
         int MySeat => battle.Online ? link.Seat : 1;
@@ -14,13 +14,10 @@ namespace Island
         float Banner => Wide ? Mathf.Min(w/744,h/404) : Mathf.Min(w/350,h/640,(h-132)/411);
         float HomeButtonHeight => Mathf.Max(50,68*Banner);
         float HomeTop => (h-411*Banner-2.25f*HomeButtonHeight)/2;
-        bool Picker => page==Page.Animals || page==Page.Waiting;
+        bool Picker => page==Page.Signs || page==Page.Waiting;
         float CardWidth => Mathf.Min((Picker?540:394)*ui,w-18);
-        float CardHeight => Picker?Mathf.Min(548*ui,h-8):Mathf.Min(393*ui,h-18);
-        float Row => Picker?Mathf.Clamp(CardHeight/7.5f,48,70*ui):Mathf.Min(68*ui,CardHeight/5.24f);
-        bool ZodiacPage => page==Page.Animals ? soloZodiac : roomZodiac;
-        int[] VisibleAnimals => ZodiacPage ? Roster.Zodiac : Roster.Animals;
-        int lastFriend=1, lastSign=9;
+        float CardHeight => Picker?Mathf.Min(636*ui,h-8):Mathf.Min(393*ui,h-18);
+        float Row => Picker?Mathf.Clamp(CardHeight/9,48,68*ui):Mathf.Min(68*ui,CardHeight/5.24f);
 
         void RoomChanged()
         {
@@ -102,27 +99,12 @@ namespace Island
                 link.JoinRoom(id);
                 return true;
             }
-            if(Picker && (id==FriendsTab || id==ZodiacTab))
+            if(Picker && id>PickSign && id<=PickSign+Roster.Count)
             {
+                int sign=id-PickSign;
                 Play(tap);
-                bool zodiac=id==ZodiacTab;
-                if(page==Page.Animals)
-                {
-                    if(soloZodiac) lastSign=soloAnimal;
-                    else lastFriend=soloAnimal;
-                    soloZodiac=zodiac;
-                    soloAnimal=zodiac?lastSign:lastFriend;
-                }
-                else roomZodiac=zodiac;
-                Layout();
-                return true;
-            }
-            if(Picker && id>PickAnimal && id<=PickAnimal+Roster.Count)
-            {
-                int animal=id-PickAnimal;
-                Play(tap);
-                if(page==Page.Animals) { soloAnimal=animal; dirty=true; }
-                else link.PickAnimal(link.Match.Animal(link.Seat)==animal?0:animal);
+                if(page==Page.Signs) { soloSign=sign; dirty=true; }
+                else link.PickSign(link.Match.Sign(link.Seat)==sign?0:sign);
                 return true;
             }
             if(id>Home || id<StartSolo) return false;
@@ -130,14 +112,13 @@ namespace Island
             switch (id)
             {
                 case Home: link.Leave(); break;
-                case Solo: Show(Page.Animals); break;
+                case Solo: Show(Page.Signs); break;
                 case StartSolo:
-                    PlayerPrefs.SetInt(AnimalKey,soloAnimal);
-                    PlayerPrefs.SetInt(ZodiacKey,soloZodiac?1:0);
+                    PlayerPrefs.SetInt(SignKey,soloSign);
                     PlayerPrefs.Save();
                     Load(Mathf.Clamp(PlayerPrefs.GetInt(LevelKey,0),0,Campaign.All.Length-1),false);
                     break;
-                case Online: roomZodiac=false; link.Browse(); break;
+                case Online: link.Browse(); break;
                 case Create: link.CreateRoom(); break;
                 case BeginRound: link.StartRound(); break;
                 case Leave: Show(Page.Exit); break;
@@ -163,19 +144,16 @@ namespace Island
             }
             if(Picker)
             {
-                bool solo=page==Page.Animals;
+                bool solo=page==Page.Signs;
                 float topY=y-CardHeight/2+Row/2;
-                float tabs=Mathf.Min(CardWidth-8,275*ui);
                 Add(Home,solo?"主畫面":link.Host?"關閉房間":"離開房間",x-CardWidth/2+Row*.57f,topY,Row,Row);
-                Add(FriendsTab,"動物",x-tabs*.30f,topY+Row,tabs*.40f,Row);
-                Add(ZodiacTab,"十二生肖",x+tabs*.20f,topY+Row,tabs*.60f,Row);
-                for(int i=0;i<VisibleAnimals.Length;i++)
+                for(int i=0;i<Roster.Count;i++)
                 {
-                    int animal=VisibleAnimals[i];
-                    int owner=solo?0:link.Match.Owner(animal);
+                    int sign=i+1;
+                    int owner=solo?0:link.Match.Owner(sign);
                     if(!solo && (link.Recovering || (owner!=0 && owner!=link.Seat))) continue;
-                    var b=AnimalBox(i);
-                    Add(PickAnimal+animal,"選"+Roster.Labels[animal],b.center.x,b.center.y,b.width,b.height);
+                    var b=SignBox(i);
+                    Add(PickSign+sign,"選"+Roster.Labels[sign],b.center.x,b.center.y,b.width,b.height);
                 }
                 if(solo || link.CanStart)
                     Add(solo?StartSolo:BeginRound,"開始",x,y+CardHeight/2-Row/2,Mathf.Min(285*ui,CardWidth*.72f),Row);
@@ -236,13 +214,13 @@ namespace Island
             float s=Banner;
             if(Wide)
             {
-                Sprite("grove",w/2-161*s,h/2,344*s,Color.white);
+                Sprite("sky",w/2-161*s,h/2,344*s,Color.white);
                 Sprite("title",w/2+188*s,h/2-1.32f*HomeButtonHeight,282*s,Color.white);
             }
             else
             {
                 Sprite("title",w/2,HomeTop+60*s,280*s,Color.white);
-                Sprite("grove",w/2,HomeTop+252*s,298*s,Color.white);
+                Sprite("sky",w/2,HomeTop+252*s,298*s,Color.white);
             }
             Pill(controls[0],"單機",Ink,"solo");
             Pill(controls[1],"連線",Sun,"group");
@@ -264,40 +242,27 @@ namespace Island
             }
         }
 
-        // 直向依生肖順序排四欄，短橫向改成六欄。動物組第二列的兩隻置中。
-        Rect AnimalBox(int index)
+        // 直立手機三欄，一般視窗四欄，較矮的橫向視窗六欄。
+        Rect SignBox(int index)
         {
-            int cols=ZodiacPage?(CardWidth>=394*ui && CardHeight<475*ui?6:4):3;
-            int rows=(VisibleAnimals.Length+cols-1)/cols;
-            int row=index/cols, count=Mathf.Min(cols,VisibleAnimals.Length-row*cols);
-            float dy=(CardHeight-3*Row)/rows;
-            float dx=Mathf.Min(CardWidth/cols,dy*1.35f);
-            float size=Mathf.Max(48,Mathf.Min(dx*.94f,dy*.88f));
-            return Box(w/2+dx*(index%cols-(count-1)/2f),h/2+Row/2+dy*(row-(rows-1)/2f)-dy*.035f,size,size);
-        }
-
-        void DrawTab(Control tab,string label,bool active,int other)
-        {
-            var b=tab.Bounds;
-            b.height*=.89f;
-            b.y+=tab.height*.055f;
-            Shape("pill",b,active?Ink:Pale);
-            float size=Mathf.Min(22*ui,b.height*.48f);
-            var p=b.center;
-            // 連線時切換分頁只瀏覽清單，原本的選擇會留在另一頁的頁籤上。
-            if(!active && other!=0)
-            {
-                Sprite(Animals[other],p.x-size*label.Length*.5f,p.y,size*1.35f,Color.white);
-                p.x+=size*.73f;
-            }
-            Label(label,p.x,p.y,size,active?Color.white:Ink);
+            int cols=CardWidth>=394*ui && CardHeight<435*ui ? 6 :
+                CardHeight>CardWidth*1.4f ? 3 : 4;
+            int rows=Roster.Count/cols;
+            float dy=(CardHeight-2*Row)/rows;
+            float dx=Mathf.Min(CardWidth/cols,dy*1.2f);
+            return Box(w/2+dx*(index%cols-(cols-1)/2f),h/2+dy*(index/cols-(rows-1)/2f),dx-2,dy-2);
         }
 
         void DrawPicker(float top)
         {
-            bool solo=page==Page.Animals;
+            bool solo=page==Page.Signs;
             float x=w/2;
-            if(solo) Label("選動物",x,top,30*ui,Ink);
+            if(solo)
+            {
+                Label("十二星座",x,top,29*ui,Ink);
+                Sprite("spark",x-78*ui,top+3*ui,16*ui,Sun);
+                Sprite("spark",x+78*ui,top-3*ui,20*ui,Sun);
+            }
             else
             {
                 Label("房號",x-52*ui,top,20*ui,Ink);
@@ -309,34 +274,30 @@ namespace Island
                 Sprite("slash",countX+11*ui,top,9*ui,Color.white);
                 Number(link.Match.Size,countX+24*ui,top,21*ui,Color.white);
             }
-            int other=solo?0:link.Match.Animal(link.Seat);
-            if(System.Array.IndexOf(VisibleAnimals,other)>=0) other=0;
-            DrawTab(controls[1],"動物",!ZodiacPage,other);
-            DrawTab(controls[2],"十二生肖",ZodiacPage,other);
-            for(int i=0;i<VisibleAnimals.Length;i++)
+            for(int i=0;i<Roster.Count;i++)
             {
-                int animal=VisibleAnimals[i];
-                var b=AnimalBox(i);
-                float cx=b.center.x,cy=b.center.y,size=Mathf.Min(b.width,Mathf.Max(42,b.width*1.22f-15*ui));
-                int owner=solo?0:link.Match.Owner(animal);
-                bool me=solo ? animal==soloAnimal : owner==link.Seat;
+                int sign=i+1;
+                var b=SignBox(i);
+                float font=Mathf.Clamp(b.height*.18f,18*ui,21*ui);
+                float size=Mathf.Min(b.width*.87f,(b.height-font-4*ui)*.92f,106*ui);
+                float cx=b.center.x,cy=b.center.y-font*.64f;
+                float nameY=cy+size*.56f+font*.62f;
+                int owner=solo?0:link.Match.Owner(sign);
+                bool me=solo ? sign==soloSign : owner==link.Seat;
                 bool locked=owner!=0 && !me;
                 if(me) Sprite("ring",cx,cy,size*1.13f,Ink);
-                Sprite("disc",cx,cy,size,SeaMap.Team(animal));
+                Sprite("disc",cx,cy,size,SeaMap.Team(sign));
                 float alpha=owner>0 && link.Away(owner)?.35f:locked?.64f:1;
-                Sprite(Animals[animal],cx,cy-size*.035f,size*(pressed==PickAnimal+animal?.78f:.88f),White(alpha));
+                Sprite(Signs[sign],cx,cy-size*.035f,size*(pressed==PickSign+sign?.79f:.91f),White(alpha));
                 if(owner==1) Sprite("star",cx+size*.36f,cy-size*.38f,size*.34f,Orange);
-                if(me)
+                if(me) Shape("pill",Box(cx,nameY,font*3.91f,font*1.49f),Ink);
+                Label(Roster.Labels[sign],cx,nameY,font,me?Color.white:Ink);
+                if(locked)
                 {
-                    float tag=Mathf.Min(25*ui,size*.44f);
-                    Shape("pill",Box(cx,cy+size*.41f,tag*1.50f,tag),Ink);
-                    Label("你",cx,cy+size*.41f,Mathf.Min(19*ui,tag*.82f),Color.white);
-                }
-                else if(locked)
-                {
-                    var corner=new Vector2(cx+size*.32f,cy+size*.32f);
-                    Sprite("disc",corner.x,corner.y,25*ui,Ink);
-                    Stamp("check",corner,16*ui);
+                    float lockSize=Mathf.Min(27*ui,size*.39f);
+                    var corner=new Vector2(cx+size*.32f,cy+size*.30f);
+                    Sprite("disc",corner.x,corner.y,lockSize,Ink);
+                    Stamp("check",corner,lockSize*.65f);
                 }
             }
             if(solo || link.CanStart) Pill(controls[controls.Count-1],"開始",Ink,"play");
@@ -344,7 +305,7 @@ namespace Island
             {
                 float bottom=h/2+CardHeight/2-Row*.5f;
                 if(link.Recovering) WaitingDots("連線中",x,bottom,22*ui);
-                else if(link.Match.Animal(link.Seat)==0) Label("選動物",x,bottom,25*ui,Ink);
+                else if(link.Match.Sign(link.Seat)==0) Label("選星座",x,bottom,25*ui,Ink);
                 else WaitingDots(link.Match.Size<2?"等人加入":link.Match.Picked<link.Match.Size?"等大家選好":
                     link.Host?"連線中":"等房主開始",x,bottom,22*ui);
             }
@@ -362,7 +323,7 @@ namespace Island
             if(link.State!=IslandLink.Phase.Rooms)
             {
                 bool error=link.State==IslandLink.Phase.Error;
-                Sprite(Animals[2],x,y-31*ui+4*Mathf.Sin(clock*3),79*ui,Color.white);
+                Sprite(Signs[2],x,y-31*ui+4*Mathf.Sin(clock*3),79*ui,Color.white);
                 if(error) Label(link.Notice,x,y+34*ui,23*ui,Ink);
                 else WaitingDots("連線中",x,y+34*ui,23*ui);
                 if(error) Pill(controls[1],"再試一次",Ink);
@@ -371,7 +332,7 @@ namespace Island
             Pill(controls[1],"開房",Sun,"group");
             if(link.Rooms.Length==0)
             {
-                Sprite(Animals[1],x,y+bh*.48f,1.28f*bh,Color.white);
+                Sprite(Signs[1],x,y+bh*.48f,1.28f*bh,Color.white);
                 Label("等人開房",x,y+bh*1.51f,22*ui,Ink);
             }
             for(int i=2;i<controls.Count;i++)
@@ -404,11 +365,11 @@ namespace Island
             float left=w-leave.Bounds.xMax;
             if(link.Recovering)
             {
-                Sprite(Animals[battle.Animal(MySeat)],left+29*ui,p.y,55*ui,Color.white);
+                Sprite(Signs[battle.Sign(MySeat)],left+29*ui,p.y,55*ui,Color.white);
                 WaitingDots("連線中",left+99*ui,p.y,21*ui);
                 return;
             }
-            Sprite(Animals[battle.Animal(MySeat)],left+29*ui,p.y,60*ui,Color.white);
+            Sprite(Signs[battle.Sign(MySeat)],left+29*ui,p.y,60*ui,Color.white);
             Label(alive?"你":"觀戰",left+(alive?80:94)*ui,p.y,23*ui,Ink);
             if(alive) CooldownClock(p.y);
         }
@@ -419,10 +380,10 @@ namespace Island
             float x=w/2,y=h/2;
             Panel(Box(x,y,Mathf.Min(w-16,333*ui),232*ui),32*ui,Paper);
             bool ask=page==Page.Exit;
-            int animal=battle.Animal(ask?MySeat:battle.Winner);
-            if(animal>0) Sprite(Animals[animal],x-(ask?0:14)*ui,y-63*ui,92*ui,Color.white);
-            if(!ask && animal>0) Sprite("cup",x+49*ui,y-48*ui,49*ui,Color.white);
-            Label(ask?(link.Host?"關閉房間嗎":"離開房間嗎"):animal==0?"平手":"贏了",x,y+2*ui,26*ui,Ink);
+            int sign=battle.Sign(ask?MySeat:battle.Winner);
+            if(sign>0) Sprite(Signs[sign],x-(ask?0:14)*ui,y-63*ui,92*ui,Color.white);
+            if(!ask && sign>0) Sprite("cup",x+49*ui,y-48*ui,49*ui,Color.white);
+            Label(ask?(link.Host?"關閉房間嗎":"離開房間嗎"):sign==0?"平手":"贏了",x,y+2*ui,26*ui,Ink);
             Pill(controls[0],"離開",ask?Peach:Sun);
             if(controls.Count>1) Pill(controls[1],ask?"繼續":"回房間",Ink);
         }

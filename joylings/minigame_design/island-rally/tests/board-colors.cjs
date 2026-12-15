@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict')
 
-// 檢查實際地圖像素，確認動物和數字周圍的地盤顏色與隊伍相符。
+// 檢查實際地圖像素，確認星座和數字周圍的地盤顏色與隊伍相符。
 async function checkColors(page,places) {
   const png=await page.screenshot({scale:'css'})
-  const matches=await page.evaluate(async ({png,places})=>{
+  const matches=await page.evaluate(async ({png,places,palette})=>{
     const bitmap=new Image()
     bitmap.src='data:image/png;base64,'+png
     await bitmap.decode()
@@ -13,13 +13,6 @@ async function checkColors(page,places) {
     const ctx=canvas.getContext('2d')
     ctx.drawImage(bitmap,0,0)
     const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
-    const palette={
-      空地:[241,235,219], 藍貓:[160,201,255], 紅兔:[255,182,171],
-      紫狗:[218,198,255], 橘獅:[255,218,136], 綠蛇:[186,230,171],
-      粉豬:[255,197,223], 青企鵝:[156,237,234], 棕熊:[222,189,156],
-      灰鼠:[195,211,221], 靛牛:[167,170,240], 橙虎:[255,177,105], 翠龍:[118,218,174],
-      栗馬:[219,159,140], 黃羊:[252,238,144], 桃猴:[237,157,216], 朱雞:[255,143,140]
-    }
     return places.map(p=>{
       const color=palette[p.name.split(' ')[0]]
       let count=0
@@ -32,7 +25,7 @@ async function checkColors(page,places) {
       }
       return count
     })
-  },{png:png.toString('base64'),places})
+  },{png:png.toString('base64'),places,palette:{空地:[241,235,219],...require('../scripts/signs.cjs').palette}})
   assert(matches.every(n=>n>=3),'地圖和據點錯位 '+JSON.stringify([page.viewportSize(),matches]))
 }
 

@@ -8,12 +8,21 @@ namespace Island
         const int Width = 1250, Height = 750;
         public static readonly Color32 Paper = new(255,250,240,255);
         static readonly Color32[] Fills = {
-            new(241,235,219,255), new(160,201,255,255), new(255,182,171,255), new(218,198,255,255),
-            new(255,218,136,255), new(186,230,171,255), new(255,197,223,255), new(156,237,234,255), new(222,189,156,255),
-            new(195,211,221,255), new(167,170,240,255), new(255,177,105,255), new(118,218,174,255),
-            new(219,159,140,255), new(252,238,144,255), new(237,157,216,255), new(255,143,140,255)
+            new(241,235,219,255),
+            new(244,196,207,255), // 牡羊座
+            new(194,221,186,255), // 金牛座
+            new(187,199,237,255), // 雙子座
+            new(244,184,169,255), // 巨蟹座
+            new(247,223,159,255), // 獅子座
+            new(228,201,237,255), // 處女座
+            new(175,225,215,255), // 天秤座
+            new(214,168,196,255), // 天蠍座
+            new(245,201,158,255), // 射手座
+            new(205,184,171,255), // 摩羯座
+            new(180,220,239,255), // 水瓶座
+            new(190,175,226,255), // 雙魚座
         };
-        public static Color Team(int animal) => Fills[animal];
+        public static Color Team(int sign) => Fills[sign];
         readonly byte[] ids = new byte[Width*Height];
         readonly byte[] coverage = new byte[Width*Height];
         readonly Color32[] pixels = new Color32[Width*Height];
@@ -51,7 +60,7 @@ namespace Island
             if (painted == b.Revision) return;
             painted = b.Revision;
             for (int p=0; p<ids.Length; p++)
-                pixels[p] = ids[p]==0 ? Paper : colors[b.Animal(b.Bases[ids[p]-1].Team), coverage[p]];
+                pixels[p] = ids[p]==0 ? Paper : colors[b.Sign(b.Bases[ids[p]-1].Team), coverage[p]];
             Land.SetPixels32(pixels);
             Land.Apply(false);
         }

@@ -28,9 +28,9 @@ async function setup(browser,phone) {
     assert.deepEqual((await view()).buttons.map(b=>b.name),['單機','連線'])
     await snapshot(phone?'home-phone':'home')
     await hit(/^單機$/)
-    await match('Animals')
-    assert.equal((await view()).buttons.filter(b=>b.name.startsWith('選')).length,5)
-    await snapshot(phone?'animals-phone':'animals')
+    await match('Signs')
+    assert.equal((await view()).buttons.filter(b=>b.name.startsWith('選')).length,12)
+    await snapshot(phone?'signs-phone':'signs')
     await hit(/^開始$/)
     await match('Game')
   }
@@ -120,7 +120,7 @@ async function desktop(browser) {
   await hit(/^主畫面$/)
   await match('Home')
   await hit(/^單機$/)
-  await match('Animals')
+  await match('Signs')
   await hit(/^開始$/)
   await match('Game',1)
   await hit(/暫停/)
@@ -142,7 +142,7 @@ async function desktop(browser) {
     await match('Game',level)
     const {buttons}=await view()
     assert.equal(buttons.length,3+[4,5,6,7,8,9,10,11,12,14][level-1])
-    assert.equal(buttons.filter(b=>b.name.startsWith('藍貓')).length,1)
+    assert.equal(buttons.filter(b=>b.name.startsWith('牡羊座')).length,1)
     await checkColors(page,buttons.slice(3))
     await snapshot('stage-'+level)
     if(level===10) {
@@ -165,7 +165,7 @@ async function desktop(browser) {
     const state=await view()
     if(state.page==='Win') break
     assert.equal(state.page,'Game')
-    const places=state.buttons.slice(3).map(b=>({...b,n:Number(b.name.split(' ')[1]),us:b.name.startsWith('藍貓')}))
+    const places=state.buttons.slice(3).map(b=>({...b,n:Number(b.name.split(' ')[1]),us:b.name.startsWith('牡羊座')}))
     const a=places.filter(p=>p.us).sort((a,b)=>b.n-a.n)[0]
     const z=places.filter(p=>!p.us).sort((a,b)=>a.n-b.n)[0]
     if(a&&z&&a.n>z.n+(z.name.startsWith('空地')?2:5)){
@@ -188,30 +188,28 @@ async function desktop(browser) {
   await page.close()
 }
 
-async function animals(browser) {
+async function signs(browser) {
   const {page,view,match,hit,drag,snapshot,wait}=await setup(browser,false)
-  const names=['藍貓','紅兔','紫狗','橘獅','綠蛇','粉豬','青企鵝','棕熊','灰鼠','靛牛','橙虎','翠龍','栗馬','黃羊','桃猴','朱雞']
-  const friends=[1,3,8,4,7], signs=[9,10,11,2,12,5,13,14,15,16,3,6]
+  const names=["牡羊座","金牛座","雙子座","巨蟹座","獅子座","處女座","天秤座","天蠍座","射手座","摩羯座","水瓶座","雙魚座"]
   for(const [i,name] of names.entries()){
     await hit(/^暫停$/)
     await hit(/^主畫面$/)
     await hit(/^單機$/)
-    await match('Animals')
-    const zodiac=!friends.includes(i+1)
-    await hit(zodiac?/^十二生肖$/:/^動物$/)
+    await match('Signs')
     const options=(await view()).buttons.filter(b=>b.name.startsWith('選')).map(b=>b.name.slice(1))
-    assert.deepEqual(options,(zodiac?signs:friends).map(id=>names[id-1]))
+    assert.deepEqual(options,names)
+    assert.equal((await view()).buttons.length,14)
     await hit(new RegExp('^選'+name+'$'))
-    assert.equal((await view()).animal,String(i+1))
-    if(i===1) await snapshot('animals-rabbit')
-    if(i===11) await snapshot('animals-dragon')
+    assert.equal((await view()).sign,String(i+1))
+    if(i===1) await snapshot('signs-taurus')
+    if(i===11) await snapshot('signs-pisces')
     await hit(/^開始$/)
     await match('Game')
     const game=await view()
     assert(game.buttons[3].name.startsWith(name))
     assert(!game.buttons[6].name.startsWith(name))
     await checkColors(page,game.buttons.slice(3))
-    if(i===1) await snapshot('rabbit-tutorial')
+    if(i===1) await snapshot('taurus-tutorial')
     await drag(game.buttons[3],game.buttons[6])
     assert(Number((await view()).cooldown)>0)
     await page.screenshot({path:path.join(out,'badge-'+(i+1)+'.png')})
@@ -227,17 +225,16 @@ async function animals(browser) {
   await page.reload()
   await match('Home')
   await hit(/^單機$/)
-  await match('Animals')
-  assert.equal((await view()).animal,'16')
-  assert.equal((await view()).zodiac,'true')
+  await match('Signs')
+  assert.equal((await view()).sign,'12')
   await hit(/^開始$/)
   await hit(/選關/)
   await hit(/^第10關/)
   await match('Game',10)
   const final=await view()
-  assert(final.buttons[3].name.startsWith('朱雞'))
+  assert(final.buttons[3].name.startsWith('雙魚座'))
   await checkColors(page,final.buttons.slice(3))
-  console.log('兩組共 16 種單機動物、地盤配色、派兵、冷卻、重來、換關和儲存選擇通過')
+  console.log('單頁十二星座、地盤配色、派兵、冷卻、重來、換關和儲存選擇通過')
   await page.close()
 }
 
@@ -250,7 +247,7 @@ async function phone(browser) {
   assert.equal((await view()).started,'true','觸控拖曳')
   await wait(2200)
   await snapshot('touch-arrived')
-  assert.match((await view()).buttons[4].name,/藍貓/)
+  assert.match((await view()).buttons[4].name,/牡羊座/)
   await hit(/重來/)
   await tap(first.buttons[3])
   await tap(first.buttons[4])
@@ -321,17 +318,12 @@ async function fit(browser) {
     await check()
     await snapshot('fit-home-'+w+'x'+h)
   }
-  await click(/^單機$/,'Animals')
+  await click(/^單機$/,'Signs')
   for(const [width,height] of sizes){
     await resize(width,height)
     await check()
-    if(width===320 || width===480) await snapshot('animals-'+width+'x'+height)
-    await click(/^十二生肖$/,'Animals')
-    await page.waitForSelector('#access[data-zodiac="true"]',{state:'attached'})
-    await check()
+    assert.equal((await view()).buttons.length,14)
     if([280,320,360,480,768].includes(width)) await snapshot('signs-'+width+'x'+height)
-    await click(/^動物$/,'Animals')
-    await page.waitForSelector('#access[data-zodiac="false"]',{state:'attached'})
   }
   await click(/^開始$/,'Game')
   await click(/選關/,'Levels')
@@ -366,7 +358,7 @@ async function fit(browser) {
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome',args:['--enable-unsafe-swiftshader']})
   try {
     if(process.argv[2]==='fit') await fit(browser)
-    else if(process.argv[2]==='animals') await animals(browser)
+    else if(process.argv[2]==='signs') await signs(browser)
     else {
       if(process.argv[2]!=='phone') await desktop(browser)
       if(process.argv[2]!=='desktop') await phone(browser)

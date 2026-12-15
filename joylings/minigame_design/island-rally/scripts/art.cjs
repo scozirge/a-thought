@@ -1,51 +1,19 @@
-/* 取用「山林色塊」原稿，與手繪標題、圖示和字元一起打成 Unity 離線圖集。 */
+/* 將十二星座、標題、圖示和文字打成 Unity 離線圖集。 */
 const fs = require('node:fs')
 const path = require('node:path')
 const { chromium } = require('playwright')
 const out = path.resolve(__dirname, '../unity-game/Assets/Resources')
-const original = path.resolve(__dirname, '../design/doodle/03-grove.png')
-
-async function draw({source,faces}) {
+async function draw({faces,badges,sky,star:mascot}) {
   const items = []
-  const art = new Image()
-  art.src = source
-  await art.decode()
-  if (art.width!==1536 || art.height!==1024) throw Error('請使用 1536 × 1024 山林色塊原稿')
-
-  // 只讓從畫框外緣連通的白底透明，保留貓熊的臉、企鵝的肚子和青蛙的眼白。
-  function frame(name, [left,top,right,bottom], badge) {
-    const w=right-left,h=bottom-top
-    const cut=document.createElement('canvas')
-    cut.width=w
-    cut.height=h
-    const ctx=cut.getContext('2d')
-    ctx.drawImage(art,left,top,w,h,0,0,w,h)
-    const image=ctx.getImageData(0,0,w,h)
-    const data=image.data
-    const queue=[]
-    function visit(p) {
-      const i=p*4
-      if (data[i+3] && Math.min(data[i],data[i+1],data[i+2])>=222) {
-        data[i+3]=0
-        queue.push(p)
-      }
-    }
-    for(let i=0;i<w;i++) { visit(i); visit(w*(h-1)+i) }
-    for(let j=0;j<h;j++) { visit(j*w); visit((j+1)*w-1) }
-    while(queue.length) {
-      const p=queue.pop()
-      if(p%w) visit(p-1)
-      if(p%w!==w-1) visit(p+1)
-      if(p>=w) visit(p-w)
-      if(p+w<w*h) visit(p+w)
-    }
-    ctx.putImageData(image,0,0)
-    if(!badge) { items.push({name,w,h,canvas:cut}); return }
-
-    portrait(name,cut)
+  async function image(body,w,h,scale) {
+    const img=new Image()
+    img.src='data:image/svg+xml,'+encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="'+w*scale+'" height="'+h*scale+'" viewBox="0 0 '+w+' '+h+'">'+
+      '<g stroke-linecap="round" stroke-linejoin="round">'+body+'</g></svg>')
+    await img.decode()
+    return img
   }
-
-  // 所有角色沿用原稿的比例和米白邊，疊到自己的領地上仍看得清楚。
+  // 頭像的米白邊讓角色在自己的地盤上依舊清楚。
   function portrait(name,cut) {
     const {width:w,height:h}=cut
     const canvas=document.createElement('canvas')
@@ -62,22 +30,12 @@ async function draw({source,faces}) {
     paint(0,0)
     items.push({name,w:240,h:196,canvas})
   }
-  frame('grove',[27,179,881,930],false)
-  const animals={
-    1:[946,74,1206,280],2:[1249,28,1473,286],4:[1212,302,1503,556],
-    6:[1229,581,1498,757],7:[924,813,1197,1002],8:[1227,796,1490,1001]
-  }
-  for(const [id,bounds] of Object.entries(animals)) frame('animal'+id,bounds,true)
-  for(const [id,body] of Object.entries(faces)){
-    const head=new Image()
-    head.src='data:image/svg+xml,'+encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="294" viewBox="0 0 120 98">
-      <g stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`)
-    await head.decode()
-    portrait('animal'+id,head)
-  }
+  if(faces.length!==12 || badges.length!==12) throw Error('十二星座素材不完整')
+  const banner=await image(sky,360,316,2)
+  items.push({name:'sky',w:banner.width,h:banner.height,canvas:banner})
+  for(const [i,face] of faces.entries()) portrait('sign'+(i+1),await image(face,120,98,3))
 
-  const ink = '#1c4d2c', sun = '#ffcd67', orange = '#ee7739', paper = '#fffaf0'
+  const ink = '#1c4d2c', sun = '#f4d08c', orange = '#d58b73', paper = '#fffaf0'
   const add = (name,w,h,body,scale=2) => items.push({name,w:w*scale,h:h*scale,svg:
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w*scale}" height="${h*scale}">
     <g stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`})
@@ -97,7 +55,7 @@ async function draw({source,faces}) {
       <path stroke-width="10.6" d="M66 5Q60 21 46 34M60 17L94 15Q77 46 45 56M55 29Q73 48 103 53M56 65L94 63L92 92L57 93Z"/>
     </g>
   </g>
-  <path fill="none" stroke="#ee7739" stroke-width="6.5" d="M97 113Q140 119 192 111"/>
+  <path fill="none" stroke="#d58b73" stroke-width="6.5" d="M97 113Q140 119 192 111"/>
   </g>`
   add('title',328,142,logo)
   add('pill',270,68,path('M43 6C99 1 178 2 233 6C279 10 278 55 234 62C183 68 80 66 36 61C-12 56 -5 12 43 6Z','white'))
@@ -136,48 +94,15 @@ async function draw({source,faces}) {
   btn('needle',line('M24 24V12','white',4.5)+path('M24 20a4 4 0 1 1 0 8a4 4 0 1 1 0-8','white'))
   add('slash',10,24,line('M8 3L2 21','white',2.7),3)
 
-  // 徽章以輪廓和留白為主，讓小尺寸也能區分。沿用地盤的深色隊色。
-  const badge=(id,c,d,detail='')=>add('badge'+id,48,48,path(d,c,paper,4)+detail)
-  const eyes=(x,y,gap,r,c=paper)=>[x-gap,x+gap].map(cx=>
-    `<circle cx="${cx}" cy="${y}" r="${r}" fill="${c}"/>`).join('')
-  // 貓耳、兔耳、狗耳、獅子鬃毛、蛇信、豬鼻、企鵝喙、熊掌。
-  badge(1,'#2971db','M4 29L8 8Q9 4 12 7L21 14H28L37 6Q40 4 41 10L44 30C43 45 5 46 4 29Z',eyes(24,26,8,3.2))
-  badge(2,'#d94337','M12 24C-2 -1 19 -7 21 20H27C29 -7 50 -1 36 24C54 50 -6 50 12 24Z',eyes(24,31,6,2.7))
-  badge(3,'#7942bf','M10 31C0 38 0 17 10 12Q24 5 37 12C48 16 48 37 38 31C35 47 13 47 10 31Z',
-    eyes(24,23,7,2.5)+path('M18 29Q24 26 30 29Q24 41 18 29Z',paper))
-  badge(4,'#c8760b','M16 9Q23 -3 32 9Q47 6 41 20Q52 30 39 35Q36 49 24 41Q11 49 9 35Q-3 28 7 19Q3 6 16 9Z',
-    path('M24 14a10 10 0 1 1 0 20a10 10 0 1 1 0-20',paper)+eyes(24,24,4,2.6,'#c8760b'))
-  badge(5,'#288244','M18 27C-4 21 6 4 22 6C44 4 49 25 30 28Q47 30 42 41Q25 45 7 40Q1 33 18 27Z',
-    eyes(24,16,8,3)+line('M24 22L24 29L19 33M24 29L29 33',paper,3))
-  badge(6,'#d03488','M4 24C4 1 44 1 44 24C44 47 4 47 4 24Z',line('M17 19V29M31 19V29',paper,6))
-  badge(7,'#007f88','M4 38Q5 5 24 5Q44 6 44 38Q25 46 4 38Z',
-    path('M11 34Q11 12 24 23Q37 12 37 34Q23 39 11 34Z',paper)+path('M17 25L31 25L24 33Z','#d98b12'))
-  badge(8,'#875437','M7 33Q8 27 18 21Q24 17 30 21Q40 26 41 33Q41 44 30 41Q24 39 18 41Q7 43 7 33Z',
-    [0,1,2].map(i=>`<circle cx="${10+i*14}" cy="${i===1?10:16}" r="6.5" fill="#875437" stroke="${paper}" stroke-width="3"/>`).join(''))
-  badge(9,'#52687e','M13 24C-7 22 6 -3 19 12H29C42 -2 54 21 35 24C48 43 3 51 13 24Z',
-    eyes(24,26,6,2.6)+eyes(24,33,0,3))
-  badge(10,'#4a50b3','M9 23Q-3 15 9 4Q8 15 21 11H28Q41 13 40 4Q50 19 39 23Q42 45 25 43Q4 43 9 23Z',
-    eyes(24,20,8,2.5)+path('M13 32C13 24 35 24 35 32C35 41 13 41 13 32Z',paper)+eyes(24,32,4,2,'#4a50b3'))
-  badge(11,'#d8670e','M7 18C0 9 14 2 18 10H29C37 3 49 10 41 19C54 50 -6 50 7 18Z',
-    line('M15 12L17 18M24 9L24 17M33 12L31 18M8 26L14 28M40 26L34 28',paper,3.8)+eyes(24,27,5,2.5))
-  badge(12,'#00845c','M12 21L6 9L17 13L20 4L27 12L39 5L36 17L44 16Q42 25 38 25Q44 43 23 43Q1 40 10 25L4 19Z',
-    line('M15 20L20 23M33 20L28 23',paper,4)+eyes(24,33,5,2.6))
-  badge(13,'#964732','M12 20L10 4L19 11L30 10L39 4L36 21Q44 42 25 44Q4 43 12 20Z',
-    eyes(24,21,7,2.7)+line('M24 12V24M20 33L20 35M28 33L28 35',paper,3.7))
-  badge(14,'#97700b','M10 13Q13 2 21 9Q28 0 35 10Q44 9 43 21L38 31Q24 53 10 31Q-5 17 10 13Z',
-    path('M11 20Q17 13 24 20Q30 14 37 20L31 32Q24 43 17 32Z',paper)+eyes(24,25,6,2.5,'#97700b'))
-  badge(15,'#b63186','M10 18Q22 -2 38 18C50 15 48 32 37 30C35 47 12 47 11 31C0 33 -1 15 10 18Z',
-    path('M24 20C11 11 8 28 24 37C40 28 37 11 24 20Z',paper)+eyes(24,25,6,2.5,'#b63186'))
-  badge(16,'#b5282a','M9 22L9 11L17 13Q17 0 25 6Q30 2 34 11L41 9L39 23C50 49 -4 50 9 22Z',
-    eyes(24,22,7,2.5)+path('M17 29L24 26L31 29L24 36Z',paper))
-  const glyphs = '0123456789第關選從小貓拖到別區過了再試一次全部暫停繼續下完美戰略單機連線開房加入人你等待主始號離再局回間中已關閉找不到失敗滿經斷觀贏返回頁更多平手結束退出嗎動物大家好十二生肖'
+  badges.forEach((mark,i)=>btn('badge'+(i+1),mark))
+  const glyphs = '0123456789第關選從小拖到別區過了再試一次全部暫停繼續下完美戰略單機連線開房加入人你等待主始號離再局回間中已關閉找不到失敗滿經斷觀贏返回頁更多平手結束退出嗎大家好十二星座牡羊金牛雙子巨蟹獅處女天秤蠍射手摩羯水瓶魚'
   for(const ch of new Set(glyphs)){
     const digit = /[0-9]/.test(ch)
     items.push({name:ch, w:digit ? 72 : 108, h:112, digit})
   }
   const icon=document.createElement('canvas')
   icon.width=icon.height=256
-  icon.getContext('2d').drawImage(items.find(i=>i.name==='animal1').canvas,8,30)
+  icon.getContext('2d').drawImage(await image(mascot,120,98,3),-8,13,272,223)
   const sheet=document.createElement('canvas')
   sheet.width=2048
   sheet.height=2048
@@ -221,12 +146,9 @@ async function draw({source,faces}) {
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome'})
   try {
     const page=await browser.newPage()
-    const {frames,png,icon}=await page.evaluate(draw,{
-      source:'data:image/png;base64,'+fs.readFileSync(original,'base64'),
-      faces:require('./animals.cjs')
-    })
+    const {frames,png,icon}=await page.evaluate(draw,require('./signs.cjs'))
     fs.mkdirSync(out,{recursive:true})
-    fs.writeFileSync(path.join(out,'../Island/Editor/Cat.png'),Buffer.from(icon,'base64'))
+    fs.writeFileSync(path.join(out,'../Island/Editor/Star.png'),Buffer.from(icon,'base64'))
     fs.writeFileSync(path.join(out,'art.png'),Buffer.from(png,'base64'))
     fs.writeFileSync(path.join(out,'frames.json'),JSON.stringify({frames},null,2)+'\n')
   } finally { await browser.close() }

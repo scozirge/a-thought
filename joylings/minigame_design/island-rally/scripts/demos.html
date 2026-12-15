@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fffaf0">
+<title>小戰略 · 十二星座</title>
+<style>
+*{box-sizing:border-box}
+body{background:#fffaf0;color:#1c4d2c;font:bold 18px/1.4 system-ui,"Microsoft JhengHei",sans-serif;margin:0}
+main{width:min(92vw,650px);margin:auto;padding:clamp(16px,4vh,38px) 0 max(24px,env(safe-area-inset-bottom));text-align:center}
+h1{font-size:clamp(26px,5vw,32px);letter-spacing:.08em;margin:0 0 16px}
+h1 span{color:#dcab61;font-size:.74em}
+svg{display:block;stroke-linejoin:round;stroke-linecap:round}
+#play{width:min(100%,560px);margin:auto;overflow:visible}
+#left,#right{transition:fill .22s}
+text{font-size:30px;fill:currentColor;font-weight:800;text-anchor:middle}
+p{margin:14px 0 10px}
+section{display:grid;grid-template-columns:repeat(6,1fr);gap:12px 6px}
+button{font:inherit;background:none;color:inherit;cursor:pointer;border:0;padding:2px 0;display:flex;flex-direction:column;align-items:center;gap:6px}
+button svg{width:78%;max-width:82px;aspect-ratio:1;border-radius:49% 53% 46% 51%;background:var(--tint)}
+button[aria-pressed=true] svg{outline:4px solid currentColor}
+button[aria-pressed=true] span{background:#1c4d2c;color:#fffaf0;border-radius:2em;padding:0 .4em}
+button:active svg{transform:scale(.92)}
+a{margin:22px auto 0;display:inline-block;background:#1c4d2c;color:white;text-decoration:none;font-size:22px;border-radius:48px 40px 46px 39px;padding:12px 50px}
+a:focus-visible,button:focus-visible{outline:3px dashed #946d49;outline-offset:3px}
+@media(max-width:526px){section{grid-template-columns:repeat(4,1fr);gap:7px 2px}button svg{width:74%}}
+@media(max-width:303px){section{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:reduce){#left,#right{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1><span aria-hidden="true">✦</span> 小戰略 <span aria-hidden="true">✦</span></h1>
+<svg id="play" viewBox="0 0 540 152" aria-label="派兵示範" role="img">
+  <path id="left" d="M5 22Q4 3 33 4Q143 0 280 6L255 146Q140 152 35 148Q6 147 5 119Z"/>
+  <path id="right" d="M287 6Q425 2 504 6Q536 6 534 35L536 122Q536 146 507 148L262 146Z"/>
+  <g id="waves"></g><g id="face" transform="translate(65 6)"></g><g id="other" transform="translate(355 6)"></g>
+  <text id="source" x="125" y="130"></text><text id="target" x="415" y="130"></text>
+</svg>
+<p>點星座，看看小隊怎麼出發</p>
+<section aria-label="十二星座"><!--signs--></section>
+<a href="../">▶　玩小戰略</a>
+</main>
+<script>
+const byId=id=>document.getElementById(id)
+const buttons=[...document.querySelectorAll('button')]
+let frame
+function show(button) {
+  cancelAnimationFrame(frame)
+  for(const b of buttons) b.setAttribute('aria-pressed',String(b===button))
+  const color=button.style.getPropertyValue('--tint')
+  const face=button.querySelector('g').cloneNode(true)
+  byId('left').setAttribute('fill',color)
+  byId('right').setAttribute('fill','#f1ebdb')
+  byId('face').replaceChildren(face)
+  byId('other').replaceChildren()
+  byId('play').setAttribute('aria-label',button.innerText+'派兵示範')
+  const badges=Array.from({length:7},()=>button.querySelector('template').content.querySelector('g').cloneNode(true))
+  byId('waves').replaceChildren(...badges)
+  const start=performance.now()
+  function update(now) {
+    const time=now-start
+    let arrived=0, sent=0
+    badges.forEach((icon,i)=>{
+      const t=(time-320-i*105)/970
+      if(t>=0) sent++
+      if(t>=1) arrived++
+      icon.style.display=t>0&&t<1?'block':'none'
+      if(t>0&&t<1) icon.setAttribute('transform','translate('+(145+246*t)+' '+(55+((i%3)-1)*19+22*Math.sin(t*Math.PI))+') scale(.65)')
+    })
+    byId('source').textContent=8-sent
+    byId('target').textContent=Math.abs(4-arrived)
+    byId('target').setAttribute('y',arrived>4?130:87)
+    if(arrived>4 && !byId('other').firstChild) {
+      byId('right').setAttribute('fill',color)
+      byId('other').append(face.cloneNode(true))
+    }
+    if(arrived<7) frame=requestAnimationFrame(update)
+  }
+  update(start+(matchMedia('(prefers-reduced-motion: reduce)').matches?2000:0))
+}
+for(const b of buttons) b.onclick=()=>show(b)
+show(buttons[0])
+</script>
+</body>
+</html>

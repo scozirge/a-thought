@@ -18,6 +18,7 @@ const open = () => {
 const server = http.createServer((req,res)=>{
   const parts = new URL(req.url,'http://localhost').pathname.split('/')
   const file = parts.length === 2 && ['', 'index.html'].includes(parts[1]) ? 'index.html' :
+    parts.length === 3 && parts[1]==='demos' && ['', 'index.html'].includes(parts[2]) ? path.join('demos','index.html') :
     parts.length === 3 && parts[1]==='Build' && /^[a-z0-9_-]+[.][a-z0-9.]+$/i.test(parts[2]) ? path.join('Build',parts[2]) : ''
   if (!file) return res.writeHead(404).end()
   const filePath = path.join(root,file)

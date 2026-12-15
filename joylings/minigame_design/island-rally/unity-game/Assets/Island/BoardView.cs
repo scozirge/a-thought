@@ -17,12 +17,12 @@ namespace Island
         static readonly Color Ink = new Color32(28,77,44,255);
         static readonly Color Paper = SeaMap.Paper;
         static readonly Color Pale = SeaMap.Team(0);
-        static readonly Color Sun = new Color32(255,205,103,255);
+        static readonly Color Sun = new Color32(250,218,155,255);
         static readonly Color Orange = new Color32(238,119,57,255);
         static readonly Color Teal = new Color32(16,155,107,255);
-        static readonly Color Peach = SeaMap.Team(2);
+        static readonly Color Peach = SeaMap.Team(4);
         static readonly Color Veil = new Color32(24,55,35,108);
-        static readonly string[] Animals = SpriteNames("animal");
+        static readonly string[] Signs = SpriteNames("sign");
         static readonly string[] Badges = SpriteNames("badge");
         static string[] SpriteNames(string prefix)
         {
@@ -126,7 +126,7 @@ namespace Island
             if(occupied)
             {
                 float bob=Mathf.Sin(clock*2.8f+index)*.012f;
-                Sprite(Animals[battle.Animal(b.Team)],p.x,p.y-size*(.25f+bob),size*.95f,Color.white);
+                Sprite(Signs[battle.Sign(b.Team)],p.x,p.y-size*(.25f+bob),size*.95f,Color.white);
             }
             float digits=Mathf.Min(size*.56f,Mathf.Max(23,size*(occupied?.49f:.44f)));
             Number(b.Count,p.x,p.y+(occupied?size*.35f:0),digits,Ink);
@@ -137,7 +137,7 @@ namespace Island
             var a=spots[wave.From];
             var d=spots[wave.To]-a;
             var side=new Vector2(-d.y,d.x).normalized;
-            string badge=Badges[battle.Animal(wave.Team)];
+            string badge=Badges[battle.Sign(wave.Team)];
             float size=Mathf.Max(15,token*.27f);
             for (int i=wave.Arrived;i<wave.Size;i++)
             {
@@ -225,7 +225,7 @@ namespace Island
             float mid=h-31*ui;
             Shape("pill",Box(w/2,mid,212*ui,46*ui),Sun);
             Label("從",w/2-65*ui,mid,22*ui,Ink);
-            Sprite(Animals[soloAnimal],w/2-32*ui,mid,41*ui,Color.white);
+            Sprite(Signs[soloSign],w/2-32*ui,mid,41*ui,Color.white);
             Label("拖到別區",w/2+34*ui,mid,22*ui,Ink);
         }
 
@@ -274,7 +274,7 @@ namespace Island
                     Sprite("star",x+side*(i<2?55:72)*ui,y-offset+(i<2?-15:12)*ui,(i<2?20:13)*k*ui,Sun);
                 }
             }
-            else Sprite(Animals[soloAnimal],x,y-offset*.94f,94*ui,Color.white);
+            else Sprite(Signs[soloSign],x,y-offset*.94f,94*ui,Color.white);
             string text=pause?"暫停":won?(completed==1023?"全部過關":"過關了"):"再試一次";
             Label(text,x,y,32*ui,Ink);
             for(int i=0;i<controls.Count;i++)
