@@ -1,0 +1,10 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const root = path.resolve(__dirname,'..')
+const dir = path.join(root,'Builds/UnityWeb')
+const html = fs.readFileSync(path.join(dir,'index.html'),'utf8')
+const files = [...html.matchAll(/'Build\/([^']+)'|"Build\/([^"]+)"/g)]
+if(files.length!==4) throw Error('Unity 載入檔不完整')
+for(const f of files) fs.accessSync(path.join(dir,'Build',f[1]||f[2]))
+fs.copyFileSync(path.join(__dirname,'serve.cjs'),path.join(dir,'serve.cjs'))
+fs.copyFileSync(path.join(root,'START.cmd'),path.join(dir,'START.cmd'))

@@ -1,0 +1,14 @@
+artifacts/
+Builds/
+node_modules/
+tests/bin/
+tests/obj/
+unity-game/Library/
+unity-game/Logs/
+unity-game/obj/
+unity-game/Temp/
+unity-game/UserSettings/
+unity-game/ProjectSettings/
+unity-game/*.csproj
+unity-game/*.sln*
+unity-game/.vs/

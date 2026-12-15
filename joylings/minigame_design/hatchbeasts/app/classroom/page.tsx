@@ -1,6 +1,6 @@
-import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, FlaskConical, Flashlight, Gamepad2, Music2, PencilRuler, Sprout } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, Flag, FlaskConical, Flashlight, Gamepad2, Music2, PencilRuler, Sprout } from 'lucide-react';
 import { assetUrl } from '@/lib/assets';
-import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL, FRIEND_LENS_PUBLIC_URL } from '@/lib/release';
+import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL, FRIEND_LENS_PUBLIC_URL, ISLAND_RALLY_PUBLIC_URL } from '@/lib/release';
 import { CourseHeader, UnitIcon } from './course-ui';
 import { activities, potionChallenges, potionRetrospective, puzzlePartyRetrospective, redBlueQuestions, units } from './course-data';
 import weaponQuestions from './red-blue-battle/weapon-questions.json';
@@ -18,6 +18,11 @@ export default function ClassroomHome() {
               遊戲<span className="crayon-underline">設計</span>
             </h1>
             <div className="catalog-actions">
+              <a className="course-button" href={ISLAND_RALLY_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+                <Flag size={20} aria-hidden="true" />
+                玩跳島大作戰
+                <ArrowUpRight size={18} aria-hidden="true" />
+              </a>
               <a className="course-button" href={FRIEND_LENS_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
                 玩朋友放大鏡
                 <ArrowUpRight size={18} aria-hidden="true" />
@@ -499,6 +504,18 @@ export default function ClassroomHome() {
             </a>
             <div className="activity-content">
               <p className="catalog-question-context">第一輪輪流拿手機上台，每人最多答 5 題，台下用電腦猜。第二輪換大家一起答，看看還記得多少。 <a href={`${FRIEND_LENS_PUBLIC_URL}questions.html`} target="_blank" rel="noopener noreferrer">看全部 20 題</a></p>
+            </div>
+          </section>
+
+          <section className="thirteenth-course" id="thirteenth-course" aria-labelledby="thirteenth-course-title">
+            <h2 id="thirteenth-course-title">第 13 週課程</h2>
+            <a className="unit-card card-blue" href={ISLAND_RALLY_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+              <span className="unit-icon tint-blue"><Flag size={28} aria-hidden="true" /></span>
+              <span className="sixth-game-copy"><span className="unit-title">跳島大作戰</span><span className="unit-meta">從藍旗拖到別塊地，挑戰 10 關</span></span>
+              <ArrowUpRight size={22} aria-hidden="true" />
+            </a>
+            <div className="activity-content">
+              <p className="catalog-question-context">一人看數字選目標，一人決定什麼時候出發。過關後換手！</p>
             </div>
           </section>
 

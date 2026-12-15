@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#62d5e8">
+<title>跳島大作戰</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #62d5e8; color: #153c5d; font: bold 20px/1.5 system-ui, sans-serif }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none }
+#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; background: radial-gradient(ellipse at center, #9cefe7, #49c1e5) }
+progress { width: 200px; height: 16px; accent-color: #185eb7 }
+h1 { margin: 0; font-size: 2rem; letter-spacing: .06em }
+button { font: inherit; min-height: 48px; color: inherit; background: white; border: 0; border-radius: 30px; padding: 0 20px }
+#access button { position: absolute; padding: 0; opacity: 0; pointer-events: none }
+#access button:focus-visible { opacity: 1; background: transparent; outline: 4px solid #133e5e; outline-offset: 1px }
+</style>
+</head>
+<body>
+<canvas tabindex="0" aria-label="跳島大作戰" id="game"></canvas>
+<div id="access"></div>
+<div id="load"><h1>跳島大作戰</h1><progress max="1" value="0" aria-label="載入進度"></progress></div>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+const loading = document.querySelector('#load'), canvas = document.querySelector('canvas')
+const access = document.querySelector('#access')
+window.drawControls = view => {
+  const ids = view.controls.map(c => c.id).join()
+  if (ids !== access.dataset.ids) {
+    access.dataset.ids = ids
+    access.replaceChildren(...view.controls.map(c => {
+      const button = document.createElement('button')
+      button.onclick = () => window.islandGame?.SendMessage('Island Rally','Click',c.id)
+      return button
+    }))
+  }
+  view.controls.forEach((c,i)=>{
+    const el = access.children[i]
+    el.setAttribute('aria-label',c.label)
+    el.style.left = 100*c.x/view.width + '%'
+    el.style.top = 100*c.y/view.height + '%'
+    el.style.width = 100*c.width/view.width + '%'
+    el.style.height = 100*c.height/view.height + '%'
+    el.style.minHeight = '0'
+  })
+  access.dataset.page = view.page
+  access.dataset.level = view.level
+  access.dataset.stars = view.stars
+  access.dataset.started = view.started
+}
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) window.islandGame?.SendMessage('Island Rally','Blur')
+})
+function failed(error) {
+  console.error(error)
+  loading.innerHTML = '<button onclick="location.reload()">重新載入</button>'
+}
+createUnityInstance(canvas, {
+  dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+  frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+  codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+  companyName: 'AThought', productName: 'Island Rally', productVersion: '1.0.0',
+  autoSyncPersistentDataPath: true,
+  devicePixelRatio: Math.min(2, window.devicePixelRatio || 1)
+}, p => document.querySelector('progress').value = p).then(game => {
+  window.islandGame = game
+  loading.remove()
+}).catch(failed)
+</script>
+</body>
+</html>
