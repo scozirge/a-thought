@@ -1,7 +1,7 @@
 {
   "name": "island-rally",
   "private": true,
-  "version": "1.4.4",
+  "version": "1.4.5",
   "scripts": {
     "setup:unity": "node scripts/setup.cjs",
     "art": "node scripts/art.cjs",
