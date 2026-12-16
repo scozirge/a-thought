@@ -16,6 +16,7 @@ namespace Island
     public sealed class Stage
     {
         public readonly Port[] Ports;
+        // ThinkTicks 是電腦成功派兵後的等待步數，EnemyGrowth 是每塊地補一顆的步數。
         public readonly int Radius, ThinkTicks, EnemyGrowth, Factions;
         public Stage(int radius, int thinkTicks, int enemyGrowth, params Port[] ports)
         {
@@ -52,21 +53,21 @@ namespace Island
                 new Port(477,449,24,1), new Port(258,422,5), new Port(711,429,7),
                 new Port(157,242,19,3), new Port(338,166,4), new Port(500,265,9),
                 new Port(558,118,6), new Port(694,251,5), new Port(852,169,19,2)),
-            new Stage(118, 67, 24,
+            new Stage(118, 69, 25,
                 new Port(141,218,20,1), new Port(220,424,5), new Port(326,140,6),
                 new Port(349,302,9), new Port(459,448,9,3), new Port(508,233,5),
                 new Port(636,116,18,2), new Port(692,316,6), new Port(820,460,12,3), new Port(858,217,8,2)),
-            new Stage(113, 60, 23,
+            new Stage(113, 62, 24,
                 new Port(177,432,21,1), new Port(129,237,5), new Port(344,342,4),
                 new Port(308,138,11,3), new Port(480,473,4), new Port(485,210,7),
                 new Port(651,128,6), new Port(577,326,10), new Port(723,442,12,2),
                 new Port(774,265,7), new Port(863,140,12,4)),
-            new Stage(108, 55, 22,
+            new Stage(108, 57, 23,
                 new Port(132,305,21,1), new Port(279,142,5), new Port(273,464,6),
                 new Port(345,291,9), new Port(488,123,18,3), new Port(505,448,17,2),
                 new Port(539,268,8), new Port(669,148,7,3), new Port(703,340,6),
                 new Port(680,491,7,2), new Port(861,203,20,4), new Port(857,417,6)),
-            new Stage(106, 48, 20,
+            new Stage(106, 51, 21,
                 new Port(132,404,21,1), new Port(117,213,5), new Port(288,303,6),
                 new Port(306,116,15,2), new Port(335,473,4), new Port(463,221,9,2),
                 new Port(491,383,8), new Port(617,116,5), new Port(630,284,7),
