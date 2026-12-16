@@ -56,24 +56,24 @@ namespace Island
             // 後四關留出看數字和選下一塊地的時間，讓玩家先站穩腳步。
             new Stage(118, 75, 25,
                 new Port(141,218,22,1), new Port(220,424,8), new Port(326,140,10),
-                new Port(349,302,11), new Port(459,448,7,3), new Port(508,233,5),
+                new Port(349,302,12), new Port(459,448,7,3), new Port(508,233,5),
                 new Port(636,116,18,2), new Port(692,316,6), new Port(820,460,11,3), new Port(858,217,9,2)),
             new Stage(113, 72, 25,
                 new Port(177,432,23,1), new Port(129,237,7), new Port(344,342,5),
                 new Port(308,138,10,3), new Port(480,473,4), new Port(485,210,7),
-                new Port(651,128,6), new Port(577,326,10), new Port(723,442,13,2),
+                new Port(651,128,6), new Port(577,326,10), new Port(723,442,14,2),
                 new Port(774,265,7), new Port(863,140,14,4)),
             new Stage(108, 70, 24,
                 new Port(132,305,23,1), new Port(279,142,5), new Port(273,464,8),
                 new Port(345,291,9), new Port(488,123,11,3), new Port(505,448,19,2),
                 new Port(539,268,8), new Port(669,148,5,3), new Port(703,340,6),
-                new Port(680,491,14,2), new Port(861,203,14,4), new Port(857,417,6)),
+                new Port(680,491,15,2), new Port(861,203,14,4), new Port(857,417,6)),
             new Stage(106, 67, 24,
                 new Port(132,404,23,1), new Port(117,213,5), new Port(288,303,6),
                 new Port(306,116,8,2), new Port(335,473,4), new Port(463,221,5,2),
                 new Port(491,383,8), new Port(617,116,5), new Port(630,284,7),
                 new Port(650,478,11,3), new Port(775,203,8,4), new Port(809,372,4,3),
-                new Port(896,484,6), new Port(896,109,11,4))
+                new Port(896,484,6), new Port(896,109,12,4))
         };
     }
 }
