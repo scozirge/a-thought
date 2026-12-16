@@ -145,12 +145,13 @@ async function desktop(browser) {
     assert.equal(buttons.filter(b=>b.name.startsWith('牡羊座')).length,1)
     await checkColors(page,buttons.slice(3))
     await snapshot('stage-'+level)
-    if(level===10) {
-      await drag(buttons[3],buttons[12])
+    // 第六關直攻左側遠處的據點會很快失守，方便驗證失敗後重試。
+    if(level===6) {
+      await drag(buttons[3],buttons[6])
       await match('Loss')
       await snapshot('loss')
       await hit(/再試一次/)
-      await match('Game',10)
+      await match('Game',level)
       assert.equal((await view()).started,'false')
       assert.equal((await view()).stars,'0')
     } else if(level>1){
