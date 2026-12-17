@@ -258,7 +258,7 @@ static class Checks
         Console.WriteLine("關卡  據點  反應間隔約 5 / 3 / 2 / 1.3 / 0.8 秒，各 40 場勝場數");
         for (int l=0; l<Campaign.All.Length; l++)
         {
-            int top=0; var s=Campaign.All[l];
+            int steadyWins=0; var s=Campaign.All[l];
             Require(l==0 || (s.ThinkTicks<Campaign.All[l-1].ThinkTicks && s.EnemyGrowth<=Campaign.All[l-1].EnemyGrowth && s.Ports.Length>Campaign.All[l-1].Ports.Length), "難度參數");
             Console.Write($"{l+1,3}   {s.Ports.Length,3}   ");
             foreach (int delay in new[]{97,57,37,23,13})
@@ -271,10 +271,11 @@ static class Checks
                 }
                 times.Sort();
                 Console.Write($" {times.Count,2}({(times.Count>0?times[times.Count/2]:0),3}s)");
-                top += times.Count;
+                // 每關都要能用約三秒或五秒才派兵一次的節奏通關。
+                if (delay>=57) steadyWins += times.Count;
             }
             Console.WriteLine();
-            Require(top>0, $"第 {l+1} 關未通過");
+            Require(steadyWins>0, $"第 {l+1} 關以約三秒或五秒的派兵間隔未能通關");
         }
     }
 }
