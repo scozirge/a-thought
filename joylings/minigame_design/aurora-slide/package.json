@@ -1,0 +1,11 @@
+{
+  "name": "aurora-slide",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node tools.cjs serve",
+    "build": "node tools.cjs build",
+    "test": "node --test tests/game.test.cjs",
+    "test:browser": "node tests/browser.cjs"
+  }
+}

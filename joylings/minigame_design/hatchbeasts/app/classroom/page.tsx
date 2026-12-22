@@ -1,6 +1,6 @@
-import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, Sparkles, FlaskConical, Flashlight, Gamepad2, Music2, PencilRuler, Sprout } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, Sparkles, FlaskConical, Flashlight, Gamepad2, Gift, Music2, PencilRuler, Sprout } from 'lucide-react';
 import { assetUrl } from '@/lib/assets';
-import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL, FRIEND_LENS_PUBLIC_URL, ISLAND_RALLY_PUBLIC_URL } from '@/lib/release';
+import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL, FRIEND_LENS_PUBLIC_URL, ISLAND_RALLY_PUBLIC_URL, AURORA_SLIDE_PUBLIC_URL } from '@/lib/release';
 import { CourseHeader, UnitIcon } from './course-ui';
 import { activities, potionChallenges, potionRetrospective, puzzlePartyRetrospective, redBlueQuestions, units } from './course-data';
 import weaponQuestions from './red-blue-battle/weapon-questions.json';
@@ -18,6 +18,11 @@ export default function ClassroomHome() {
               遊戲<span className="crayon-underline">設計</span>
             </h1>
             <div className="catalog-actions">
+              <a className="course-button" href={AURORA_SLIDE_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+                <Gift size={20} aria-hidden="true" />
+                玩聖誕送禮
+                <ArrowUpRight size={18} aria-hidden="true" />
+              </a>
               <a className="course-button" href={ISLAND_RALLY_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
                 <Sparkles size={20} aria-hidden="true" />
                 玩小戰略
@@ -516,6 +521,18 @@ export default function ClassroomHome() {
             </a>
             <div className="activity-content">
               <p className="catalog-question-context">選星座，從自己的地盤拖到別塊地。連線時進同一間房，選好後等房主按開始！ <a href={ISLAND_RALLY_PUBLIC_URL + 'demos/'} target="_blank" rel="noopener noreferrer">試派兵</a></p>
+            </div>
+          </section>
+
+          <section className="fourteenth-course" id="fourteenth-course" aria-labelledby="fourteenth-course-title">
+            <h2 id="fourteenth-course-title">第 14 週課程</h2>
+            <a className="unit-card card-green" href={AURORA_SLIDE_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+              <span className="unit-icon tint-green"><Gift size={28} aria-hidden="true" /></span>
+              <span className="sixth-game-copy"><span className="unit-title">聖誕送禮</span><span className="unit-meta">單機 10 關</span></span>
+              <ArrowUpRight size={22} aria-hidden="true" />
+            </a>
+            <div className="activity-content">
+              <p className="catalog-question-context">讓雪橇停在小屋。一人先猜會停在哪一格，另一人點箭頭，過關後換手！</p>
             </div>
           </section>
 

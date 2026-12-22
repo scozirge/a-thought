@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fffaf0">
+  <title>極光滑行｜聖誕送禮</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="art.js"></script>
+  <script defer src="levels.js"></script>
+  <script defer src="game.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="shell" aria-label="聖誕送禮">
+    <div class="game">
+      <header aria-label="關卡與操作">
+        <button id="levels" title="選關" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#i-grid"/></svg><span id="stage">第 1 關</span>
+        </button>
+        <button id="bid" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#i-flag"/></svg>
+          <span id="counter"><b id="used">0</b><span class="slash">/</span><span id="limit">19</span> 步</span>
+          <span id="after" hidden></span>
+        </button>
+        <div class="tools">
+          <button id="undo" title="退一步" aria-label="退一步"><svg aria-hidden="true"><use href="#i-undo"/></svg></button>
+          <button id="reset" title="重來" aria-label="重來"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
+          <button id="menu" title="選單" aria-label="選單" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+        </div>
+      </header>
+      <div id="board" role="group" aria-label="雪橇棋盤">
+        <div id="terrain" aria-hidden="true"></div>
+        <div id="goal" role="img" aria-label="收禮人家"><svg aria-hidden="true"><use href="#i-house"/></svg></div>
+        <div id="hints"></div>
+        <div id="actors"></div>
+        <output id="feedback" class="sr" aria-live="polite"></output>
+      </div>
+    </div>
+    <aside id="answer" hidden></aside>
+    <p id="storage-note" hidden>目前只能在這一頁保留進度。</p>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <button id="dismiss" aria-label="關閉"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    <div id="content"></div>
+  </dialog>
+</body>
+</html>

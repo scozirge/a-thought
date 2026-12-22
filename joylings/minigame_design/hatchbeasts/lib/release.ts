@@ -11,3 +11,4 @@ export const MIST_MANOR_PUBLIC_URL = 'https://scozirge.github.io/mist-manor/';
 export const GARDEN_GUARD_PUBLIC_URL = 'https://scozirge.github.io/a-thought/garden-guard/';
 export const FRIEND_LENS_PUBLIC_URL = 'https://scozirge.github.io/friend-lens/';
 export const ISLAND_RALLY_PUBLIC_URL = 'https://scozirge.github.io/island-rally/';
+export const AURORA_SLIDE_PUBLIC_URL = 'https://scozirge.github.io/aurora-slide/';

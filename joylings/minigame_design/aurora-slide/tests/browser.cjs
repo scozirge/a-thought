@@ -1,0 +1,259 @@
+'use strict';
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { once } = require('node:events');
+const { build, server } = require('../tools.cjs');
+const G = require('../game.js');
+const dist = path.join(__dirname,'..','dist');
+const errors = [];
+const state = p => p.evaluate(key => JSON.parse(localStorage.getItem(key)), G.key);
+const action = a => '[data-action="' + a + '"]';
+const animal = a => '[data-animal="' + a + '"]';
+const mark = d => '.mark[data-dir="' + d + '"]';
+const key = { R:'ArrowRight', U:'ArrowUp', L:'ArrowLeft', D:'ArrowDown' };
+const wait = p => p.waitForSelector('#board:not(.busy)');
+const shot = (p, name) => p.screenshot({ path: path.join(dist,'qa',name + '.png'), fullPage:true });
+
+async function open(browser, url, width, height, touch = false, animate = false) {
+  const p = await browser.newPage({
+    viewport: { width, height }, hasTouch: touch, isMobile: touch,
+    reducedMotion: animate ? 'no-preference' : 'reduce'
+  });
+  p.on('pageerror', e => errors.push(e.message));
+  p.on('requestfailed', r => errors.push(r.url()));
+  p.setDefaultTimeout(4000);
+  await p.goto(url);
+  await p.waitForSelector('.actor');
+  return p;
+}
+async function chooseLevel(p, i) {
+  await p.click('#levels');
+  await p.click('[data-level="' + i + '"]');
+}
+async function swipe(p, actor, dir, touch = false, cancel = false) {
+  const b = await p.locator(animal(actor)).boundingBox();
+  const x = b.x + b.width/2, y = b.y + b.height/2;
+  const [dx,dy] = G.dirs[dir];
+  if (touch) {
+    const cdp = await p.context().newCDPSession(p);
+    const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await send('touchStart',[{ x,y }]);
+    await send('touchMove',[{ x:x+dx*26, y:y+dy*26 }]);
+    await send(cancel ? 'touchCancel' : 'touchEnd',[]);
+    await cdp.detach();
+  } else {
+    await p.mouse.move(x,y);
+    await p.mouse.down();
+    await p.mouse.move(x+dx*36,y+dy*36,{steps:4});
+    if (cancel) await p.keyboard.press('Escape');
+    await p.mouse.up();
+  }
+  await wait(p);
+}
+async function normal(p) {
+  await shot(p, 'first');
+  await p.click('#menu');
+  await p.click(action('help'));
+  assert.match(await p.innerText('#content'), /小屋/);
+  await p.click(action('close'));
+  assert.equal(await p.locator('#answer').isVisible(), false);
+  await p.click('#menu');
+  await p.click('#sound');
+  await p.click('#dismiss');
+  await swipe(p,0,'R',false,true);
+  assert.equal(await p.innerText('#used'), '0');
+  await swipe(p,0,'R');
+  assert.equal(await p.innerText('#used'), '1');
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await p.innerText('#used'), '1');
+  await p.reload();
+  assert.equal((await state(p)).route, '0R');
+  assert.equal(await p.innerText('#limit'), '19');
+  await p.click('#menu');
+  assert.equal(await p.getAttribute('#sound','aria-pressed'), 'true');
+  await p.click('#dismiss');
+  await p.click('#undo');
+  await p.click('.track[data-dir=R]');
+  await wait(p);
+  await p.click(mark('U'));
+  await p.waitForSelector('dialog.win');
+  assert.equal((await state(p)).score,1);
+  await p.click(action('again'));
+  await p.click('#menu');
+  await p.click(action('bid'));
+  await p.click(action('plus'));
+  assert.equal(await p.innerText('#bid-value'),'3 步');
+  await p.click(action('commit'));
+  await p.click(mark('R'));
+  await wait(p);
+  await p.keyboard.press('ArrowUp');
+  await p.waitForSelector('dialog.win');
+  assert.equal((await state(p)).score,3);
+  await p.click(action('again'));
+  await p.click('#bid');
+  await p.click(action('commit'));
+  await p.click(mark('L'));
+  await wait(p);
+  assert.ok(await p.isDisabled('#undo'));
+  await p.click('#reset');
+  await p.click(action('close'));
+  await p.keyboard.press('ArrowRight');
+  await p.waitForSelector('dialog.loss');
+  assert.equal((await state(p)).score,2);
+  await p.reload();
+  await p.click('#menu');
+  assert.equal(await p.innerText('#score'),'2');
+  await p.click('#dismiss');
+  await p.click('#reset');
+  await p.click('#bid');
+  await p.click(action('commit'));
+  await p.keyboard.press('ArrowRight');
+  await wait(p);
+  await p.reload();
+  assert.equal(await p.innerText('#limit'),'2');
+  assert.equal(await p.innerText('#used'),'1');
+  await chooseLevel(p,3);
+  await p.click(action('leave'));
+  assert.equal((await state(p)).score,1);
+  for (const d of 'ULD') { await p.keyboard.press(key[d]); await wait(p); }
+  assert.equal(await p.locator('dialog').isVisible(),false);
+  assert.equal(await p.innerText('#used'),'3');
+  await p.click(animal(1));
+  await p.click(mark('L'));
+  await wait(p);
+  await p.click(animal(0));
+  await p.click(mark('U'));
+  await p.waitForSelector('dialog.win');
+  assert.equal((await state(p)).score,2);
+}
+async function allTen(p, boardOnly = false) {
+  for (const [i,l] of G.levels.entries()) {
+    assert.equal(await p.innerText('#stage'), '第 ' + (i+1) + ' 關');
+    assert.equal(await p.innerText('#limit'), String(l.limit));
+    assert.equal(await p.locator('#goal use').getAttribute('href'), '#i-house');
+    assert.equal(await p.locator('[data-animal="0"] use').getAttribute('href'), '#i-santa');
+    assert.equal(await p.locator('#terrain .wood').count(), l.cells.split('#').length-1);
+    await layout(p);
+    if (i === 0) await shot(p, 'play-' + p.viewportSize().width);
+    if (i === 9) await shot(p,'last-' + p.viewportSize().width);
+    await p.click('#bid');
+    assert.equal(await p.innerText('#bid-value'),l.minimum + ' 步');
+    await p.click(action('commit'));
+    for (const [j,[a,d]] of l.answer.match(/../g).entries()) {
+      const how = boardOnly ? 2 : j % 3;
+      if (how === 0) await swipe(p,a,d);
+      else if (how === 1) {
+        await p.keyboard.press(String(Number(a)+1));
+        await p.keyboard.press(key[d]);
+      } else {
+        await p.click(animal(a));
+        await p.click(mark(d));
+      }
+      await wait(p);
+      assert.equal(await p.innerText('#used'),String(j + 1));
+    }
+    await p.waitForSelector('dialog.win');
+    assert.equal((await state(p)).score, (i+1)*3);
+    assert.equal((await state(p)).best[i], l.minimum);
+    if (i !== 9) await p.click(action('next'));
+  }
+  assert.match(await p.innerText('#dialog-title'),/十關/);
+  await p.click(action('levels'));
+  assert.equal(await p.locator('.list .done').count(),10);
+  await p.reload();
+  await p.click('#menu');
+  assert.equal(await p.innerText('#score'),'30');
+  assert.equal((await state(p)).best.length,10);
+}
+async function layout(p) {
+  const problems = await p.evaluate(() => {
+    const els = [...document.querySelectorAll('header button, #board')];
+    const bad = [];
+    if (document.documentElement.scrollWidth > innerWidth) bad.push('overflow');
+    if (document.querySelector('#answer').hidden && document.documentElement.scrollHeight > innerHeight + 1) bad.push('scroll');
+    if (document.getAnimations().length) bad.push('idle animation');
+    if (document.querySelectorAll('header button').length !== 5) bad.push('toolbar controls');
+    const pieces = [...document.querySelectorAll('.actor, .mark')];
+    for (const piece of pieces) {
+      const r = piece.getBoundingClientRect();
+      if (document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button') !== piece) bad.push('blocked cell');
+    }
+    for (const [i,a] of els.entries()) {
+      const r = a.getBoundingClientRect();
+      if (a.scrollWidth > a.clientWidth + 2 || r.x < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) bad.push(a.outerHTML.slice(0,60));
+      for (const b of els.slice(0,i)) {
+        const q = b.getBoundingClientRect();
+        if (Math.min(r.right,q.right) - Math.max(r.x,q.x) > 1 &&
+            Math.min(r.bottom,q.bottom) - Math.max(r.y,q.y) > 1) bad.push([a.textContent,b.textContent]);
+      }
+    }
+    return bad;
+  });
+  assert.deepEqual(problems, [], JSON.stringify(p.viewportSize()) + ' ' + JSON.stringify(problems));
+}
+async function mobile(p) {
+  await swipe(p,0,'R',true,true);
+  assert.equal(await p.innerText('#used'),'0');
+  await swipe(p,0,'R',true);
+  assert.equal(await p.innerText('#used'),'1');
+  await p.tap(mark('U'));
+  await p.waitForSelector('dialog.win');
+  await p.tap(action('again'));
+  await chooseLevel(p,9);
+  await shot(p, 'phone');
+  await p.tap(animal(1));
+  assert.equal((await state(p)).selected,1);
+  await p.tap(mark('U'));
+  await wait(p);
+  assert.equal((await state(p)).route,'1U');
+  await p.tap('#undo');
+  await swipe(p,1,'U',true);
+  assert.equal((await state(p)).route,'1U');
+  await p.tap('#reset');
+  for (const [w,h] of [[320,640],[360,800],[368,740],[375,760],[390,844],[412,880],[568,320],[844,390],[768,1024],[800,600],[800,480],[820,610],[945,650],[1024,768],[1280,720],[1366,768],[1366,624],[1536,864],[1600,1200]]) {
+    await p.setViewportSize({width:w, height:h});
+    await p.waitForTimeout(80);
+    await layout(p);
+  }
+}
+
+(async () => {
+  build();
+  fs.mkdirSync(path.join(dist,'qa'), { recursive:true });
+  const local = server(0);
+  await once(local,'listening');
+  const url = 'http://127.0.0.1:' + local.address().port + '/';
+  let browser;
+  try {
+    const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+    browser = await chromium.launch({ headless:true,
+      executablePath: process.env.CHROME_PATH || (fs.existsSync(chrome) ? chrome : undefined) });
+    const p = await open(browser, url, 1366,768,false,true);
+    const cpu = await p.context().newCDPSession(p);
+    await cpu.send('Emulation.setCPUThrottlingRate', {rate:4});
+    await normal(p);
+    await p.close();
+    await allTen(await open(browser, url, 1600,1200));
+    await allTen(await open(browser, url, 800,600), true);
+    await mobile(await open(browser, url, 390,844,true));
+    const t = await open(browser, url + '?tip=true',945,670);
+    await chooseLevel(t,9);
+    assert.equal(await t.locator('#answer li').count(),10);
+    await layout(t);
+    const offline = await open(browser,pathToFileURL(path.join(dist,'極光滑行.html')).href,1024,768);
+    assert.equal(await offline.evaluate(() => performance.getEntriesByType('resource').filter(r=>!r.name.startsWith('data:')).length),0);
+    await offline.context().setOffline(true);
+    await offline.reload();
+    await offline.click(mark('R'));
+    await offline.click(mark('U'));
+    await offline.waitForSelector('dialog.win');
+    assert.deepEqual(errors,[]);
+    console.log('通過十關、報步與計分、讀檔、觸控、鍵盤、窄螢幕、老師答案與單檔離線遊玩。');
+  } finally {
+    await browser?.close();
+    local.close();
+  }
+})().catch(err => { console.error(err, errors); process.exitCode = 1; });

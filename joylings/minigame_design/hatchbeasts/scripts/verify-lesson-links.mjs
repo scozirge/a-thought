@@ -10,6 +10,7 @@ export function verifyLessonLinks(html) {
     ['eleventh-course', '第 11 週課程', 'https://scozirge.github.io/mist-manor/'],
     ['twelfth-course', '第 12 週課程', 'https://scozirge.github.io/friend-lens/'],
     ['thirteenth-course', '第 13 週課程', 'https://scozirge.github.io/island-rally/'],
+    ['fourteenth-course', '第 14 週課程', 'https://scozirge.github.io/aurora-slide/'],
   ];
   let previous = -1;
   for (const [id, heading, url] of weeks) {
@@ -18,5 +19,7 @@ export function verifyLessonLinks(html) {
       section[0].includes(`href="${url}"`), `課程位置或遊戲入口有誤：${heading}`);
     previous = section.index;
   }
+  const shortcut = html.match(/class="catalog-actions"[^>]*>\s*<a\b[^>]*href="([^"]+)"/);
+  assert.equal(shortcut?.[1], weeks.at(-1)[2], '目錄第一個遊戲按鈕應連到本週課程');
   assert.ok(!html.includes('tip=true'), '公開課程目錄含有老師提示說明或連結');
 }
