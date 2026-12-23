@@ -20,8 +20,8 @@
   ).join('');
   const art = `
   <defs>
-    <g id="eye" fill="#302634"><ellipse rx="4.3" ry="5.7"/><circle cx="-1" cy="-2" r="1.45" fill="#fff"/></g>
-    <g id="cheeks" fill="#ff9b89"><ellipse cx="23" cy="55" rx="6.3" ry="3.6"/><ellipse cx="77" cy="55" rx="6.3" ry="3.6"/></g>
+    <g id="eye" fill="#302634" stroke="none"><ellipse rx="4.3" ry="5.7"/><circle cx="-1" cy="-2" r="1.45" fill="#fff"/></g>
+    <g id="cheeks" fill="#ff9b89" stroke="none"><ellipse cx="23" cy="55" rx="6.3" ry="3.6"/><ellipse cx="77" cy="55" rx="6.3" ry="3.6"/></g>
     <g id="smile" stroke="#653548" stroke-width="2.4" stroke-linecap="round" fill="none">
       <path d="M43 58q3 4 7-1 4 5 7 1M50 57v-3"/><path d="M46 53q0-2 4-2t4 2l-4 3Z" fill="#653548"/>
     </g>
@@ -113,11 +113,31 @@
       <path d="M41 54Q50 46 59 54L50 60Z" fill="#ffca31" stroke="#b15a19" stroke-width="1.9"/>
     </g>
   </symbol>
+  <symbol id="i-bear" viewBox="0 0 100 100">
+    <g stroke="#34476b" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 54Q9 73 18 85Q24 93 50 93T82 85Q91 73 77 54" fill="#dbeaf7"/>
+      <path d="M22 54Q48 60 76 53L77 68L86 82L72 88L62 73Q40 78 21 70Z" fill="#ea4742" stroke="#a3303a"/>
+      <path d="M24 63Q48 70 74 61M71 80L79 76" fill="none" stroke="#ffd972" stroke-width="4"/>
+      <path d="M22 30C1 25 10 -1 28 7Q34 10 35 16M78 30C99 25 90 -1 72 7Q66 10 65 16" fill="#fffcf1"/>
+      <g fill="#ffa99b" stroke="none"><circle cx="22" cy="17" r="6"/><circle cx="78" cy="17" r="6"/></g>
+      <path d="M11 44Q12 10 50 10T89 44Q91 66 50 66T11 44Z" fill="#fffdf6"/>
+      <use href="#eye" x="32" y="37"/><use href="#eye" x="68" y="37"/>
+      <use href="#cheeks" y="-9"/>
+      <ellipse cx="50" cy="49" rx="15" ry="12" fill="#dce9f1" stroke="none"/>
+      <path d="M43 44C43 40 57 40 57 44Q50 54 43 44Z" fill="#273449" stroke="#273449" stroke-width="2.8"/>
+      <path d="M50 49V52M43 52Q47 57 50 52Q53 57 57 52" fill="none" stroke-width="2.6"/>
+      <g fill="#fffdf6">
+        <rect x="17" y="74" width="25" height="21" rx="10"/>
+        <rect x="58" y="74" width="25" height="21" rx="10"/>
+      </g>
+      <path d="M26 90v4M33 90v4M67 90v4M74 90v4" stroke-width="2.6"/>
+    </g>
+  </symbol>
   <symbol id="i-rabbit" viewBox="0 0 100 100">
     <g stroke="#64438b" stroke-width="3" stroke-linejoin="round">
-      <path d="M29 69Q14 89 32 92Q37 95 47 91H53Q64 95 68 92Q86 89 71 69Z" fill="#f7eaff"/>
-      <path d="M27 64H73L69 76Q50 83 31 76Z" fill="#32a888"/>
-      <path d="M26 35Q8 4 24 4Q36 2 42 29H58Q63 2 76 4Q92 5 74 35Q87 45 85 58Q81 74 50 74Q19 74 15 58Q13 45 26 35Z" fill="#f7eaff"/>
+      <path d="M29 69Q14 89 32 92Q37 95 47 91H53Q64 95 68 92Q86 89 71 69Z" fill="#fbfcff"/>
+      <path d="M25 62H75L72 76L84 84L75 91L61 80Q43 84 28 78Z" fill="#58b8f5" stroke="#355292"/>
+      <path d="M26 35Q8 4 24 4Q36 2 42 29H58Q63 2 76 4Q92 5 74 35Q87 45 85 58Q81 74 50 74Q19 74 15 58Q13 45 26 35Z" fill="#fff"/>
       <path d="M30 31Q19 11 25 11Q30 9 36 29M70 31Q81 11 75 11Q70 9 64 29" fill="#f394b7" stroke="none"/>
       <use href="#eye" x="34" y="51"/><use href="#eye" x="66" y="51"/>
       <use href="#cheeks" transform="translate(5 5) scale(.9 1)"/>

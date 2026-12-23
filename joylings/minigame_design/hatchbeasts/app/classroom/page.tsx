@@ -532,7 +532,7 @@ export default function ClassroomHome() {
               <ArrowUpRight size={22} aria-hidden="true" />
             </a>
             <div className="activity-content">
-              <p className="catalog-question-context">讓雪橇停在小屋。一人先猜會停在哪一格，另一人點箭頭，過關後換手！</p>
+              <p className="catalog-question-context">企鵝直線滑，北極熊走 1 格，雪兔跳 2 格。誰能幫雪橇停在小屋？一人先猜，一人點箭頭，過關後換手！</p>
             </div>
           </section>
 

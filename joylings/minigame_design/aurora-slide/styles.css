@@ -156,6 +156,7 @@ header svg { width: 1.13em; height: 1.13em }
   color: white; background: var(--ink); font-size: 18px; border-radius: 18px;
   padding: 7px 16px; z-index: 6; white-space: nowrap; pointer-events: none;
 }
+#feedback.high:not(.sr) { top: 6%; bottom: auto }
 dialog {
   padding: clamp(17px,3vmin,34px);
   border: none;

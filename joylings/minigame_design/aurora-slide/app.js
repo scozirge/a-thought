@@ -3,20 +3,26 @@
   const G = window.Aurora;
   const $ = id => document.getElementById(id);
   const icon = name => '<svg aria-hidden="true"><use href="#i-' + name + '"/></svg>';
-  const animals = ['santa', 'penguin', 'rabbit'];
-  const names = ['聖誕老公公', '企鵝', '兔子'];
+  const characters = {
+    F: { icon: 'santa', name: '聖誕老公公', verb: '滑' },
+    P: { icon: 'penguin', name: '企鵝', verb: '滑' },
+    B: { icon: 'bear', name: '北極熊', verb: '走', hint: '北極熊走 1 格' },
+    R: { icon: 'rabbit', name: '雪兔', verb: '跳', hint: '雪兔跳 2 格，可越過樹和同伴' }
+  };
+  const introduced = new Set();
   const words = { U: '上', R: '右', D: '下', L: '左' };
   const arrows = { U: '↑', R: '→', D: '↓', L: '←' };
   const shortcuts = { ArrowUp:'U', ArrowRight:'R', ArrowDown:'D', ArrowLeft:'L', w:'U', d:'R', s:'D', a:'L' };
   const board = $('board'), dialog = $('dialog'), content = $('content');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const teacher = new URLSearchParams(location.search).get('tip') === 'true';
-  const audioKey = G.key + '-audio';
+  const audioKey = G.legacyKey + '-audio';
   let s = G.fresh(), sound = false, audio;
   let shown = -1, gesture = null, motion = null, noticeTimer;
-  let bid, destination;
+  let bid, destination, cast;
   try {
-    s = G.restore(localStorage.getItem(G.key));
+    const saved = localStorage.getItem(G.key);
+    s = saved === null ? G.restore(localStorage.getItem(G.legacyKey), true) : G.restore(saved);
     sound = localStorage.getItem(audioKey) === 'on';
   } catch { $('storage-note').hidden = false; }
 
@@ -53,13 +59,18 @@
     const feedback = $('feedback');
     feedback.textContent = hint || text;
     feedback.classList.toggle('sr', !hint);
-    if (hint) noticeTimer = setTimeout(() => feedback.classList.add('sr'), 1200);
+    if (hint) {
+      const v = G.view(s);
+      feedback.classList.toggle('high', v.pos[s.selected] >= v.level.cells.length / 2);
+      noticeTimer = setTimeout(() => feedback.classList.add('sr'), 1500);
+    }
   }
   function locate(el, cell, n) {
     el.style.setProperty('--col', cell % n);
     el.style.setProperty('--row', Math.floor(cell / n));
   }
   function createBoard(l) {
+    cast = l.roles.map(role => characters[role]);
     board.style.setProperty('--n', l.size);
     board.setAttribute('aria-label', l.size + ' 乘 ' + l.size + '，讓雪橇停在小屋');
     $('terrain').innerHTML = Array.from(l.cells, (c, i) => {
@@ -70,7 +81,7 @@
     $('goal').setAttribute('aria-label', '收禮人家，第' + (Math.floor(l.goal / l.size)+1) +
       '排第' + (l.goal%l.size+1) + '格');
     $('actors').innerHTML = l.start.map((_, a) =>
-      '<button class="actor" data-animal="' + a + '">' + icon(animals[a]) + '</button>'
+      '<button class="actor" data-animal="' + a + '">' + icon(cast[a].icon) + '</button>'
     ).join('');
     shown = s.level;
   }
@@ -92,7 +103,7 @@
           mark.innerHTML = '<svg aria-hidden="true" viewBox="0 0 32 32">' +
             (home ? '<circle cx="16" cy="16" r="16" fill="var(--paper)"/>' : '') +
             '<g transform="rotate(' + rotation + ' 16 16)"><use href="#i-go" x="3" y="3" width="26" height="26"/></g></svg>';
-          mark.setAttribute('aria-label', names[s.selected] + '往' + words[dir] + '滑到第' +
+          mark.setAttribute('aria-label', cast[s.selected].name + '往' + words[dir] + cast[s.selected].verb + '到第' +
             (Math.floor(cell/l.size) + 1) + '排第' + (cell%l.size + 1) + '格');
         }
         locate(mark, cell, l.size);
@@ -107,7 +118,7 @@
     const prefix = path.startsWith(s.route);
     const parts = path.match(/../g).map(([a, d], i) =>
       '<li class="' + (prefix && i < v.used ? 'past' : '') + '">' + (i+1) +
-      icon(animals[a]) + '<span class="sr">' + names[a] + '</span>' + ' ' + arrows[d] + '</li>');
+      icon(cast[a].icon) + '<span class="sr">' + cast[a].name + '</span>' + ' ' + arrows[d] + '</li>');
     $('answer').hidden = false;
     $('answer').innerHTML = '<h2>從起點出發 · 最少 ' + v.level.minimum + ' 步</h2><ol>' +
       parts.join('') + '</ol>' + (prefix ? '' : '<p>目前走法和最短路線不同。</p>');
@@ -124,7 +135,7 @@
       const actor = $('actors').children[i];
       locate(actor, cell, l.size);
       actor.setAttribute('aria-pressed', String(i === s.selected));
-      actor.setAttribute('aria-label', names[i] + '，第' + (Math.floor(cell/l.size)+1) +
+      actor.setAttribute('aria-label', (cast[i].hint || cast[i].name) + '，第' + (Math.floor(cell/l.size)+1) +
         '排第' + (cell%l.size+1) + '格' + (cell === l.goal ? '，停在小屋' : ''));
       actor.classList.toggle('at-home', cell === l.goal);
       if (i === 0) {
@@ -156,8 +167,12 @@
   }
   function choose(i) {
     if (motion || dialog.open) return;
-    replace(G.select(s, i));
-    if (s.selected === i) say('選了' + names[i]);
+    const next = G.select(s, i);
+    if (next === s) return;
+    replace(next);
+    const piece = cast[i];
+    say('選了' + piece.name, introduced.has(piece) ? '' : piece.hint);
+    introduced.add(piece);
   }
   function slide(dir, actor = s.selected) {
     if (motion || dialog.open) return;
@@ -183,16 +198,32 @@
         chime(v.won ? [523,659,784,1047] : [392,294]);
         result();
       } else if (passed) say('滑過頭了，要停在小屋', '滑過頭了！');
-      else say(names[actor] + '往' + words[dir] + '滑，剩下 ' + v.left + ' 步');
+      else say(cast[actor].name + '往' + words[dir] + cast[actor].verb + '，剩下 ' + v.left + ' 步');
     };
     chime([392 + 60 * actor]);
     if (reduced.matches || !piece.animate) { finish(); return; }
     board.classList.add('busy');
     piece.classList.add('moving');
-    motion = piece.animate([
-      { transform: 'translate(' + dx*100 + '%,' + dy*100 + '%)' },
-      { transform: 'translate(0,0)' }
-    ], { duration: 115 + Math.sqrt(Math.abs(dx+dy)) * 58, easing: 'cubic-bezier(.22,.36,.4,1)' });
+    const pose = (t, lift = 0, zoom = 1, tilt = 0) => ({
+      transform: 'translate(' + dx*100*(1-t) + '%,' + (dy*100*(1-t)-lift) + '%) ' +
+        'rotate(' + tilt + 'deg) scale(' + zoom + ')'
+    });
+    const role = v.level.roles[actor];
+    if (role === 'R') {
+      // 最上排橫跳時只放大，讓耳朵留在棋盤內。
+      const lift = start < n && end < n ? 0 : 39;
+      motion = piece.animate([
+        pose(0), pose(.25, lift*.75, 1.1), pose(.5, lift, 1.18), pose(.75, lift*.75, 1.1), pose(1)
+      ], { duration: 310, easing: 'ease-in-out' });
+    } else if (role === 'B') {
+      motion = piece.animate([
+        pose(0), pose(.5, 8, 1, dx > 0 ? -8 : 8), pose(1)
+      ], { duration: 210, easing: 'ease-in-out' });
+    } else {
+      motion = piece.animate([pose(0), pose(1)], {
+        duration: 115 + Math.sqrt(Math.abs(dx+dy)) * 58, easing: 'cubic-bezier(.22,.36,.4,1)'
+      });
+    }
     motion.onfinish = finish;
   }
   function undo() {
@@ -294,10 +325,11 @@
   }
   function help() {
     modal('how', '怎麼玩？',
-      '<div class="guide"><p>' + icon('santa') + '點箭頭或滑動雪橇。</p>' +
-      '<p>' + icon('tree') + '碰到樹、同伴或邊界才停，算一步。</p>' +
-      '<p>' + icon('house') + '停在小屋才算送到。</p>' +
-      '<p>' + icon('penguin') + '點同伴，牠也能滑。</p></div>' + btn('close', '知道了'));
+      '<div class="guide"><p>' + icon('house') + '讓雪橇停在小屋。</p>' +
+      '<p>' + icon('santa') + '點箭頭或滑動角色，一次算一步。</p>' +
+      '<p>' + icon('penguin') + '企鵝和雪橇滑到樹、同伴或邊界才停。</p>' +
+      '<p>' + icon('bear') + '北極熊走 1 格就停。</p>' +
+      '<p>' + icon('rabbit') + '雪兔跳 2 格，可越過樹和同伴。</p></div>' + btn('close', '知道了'));
   }
   $('dismiss').onclick = close;
   $('levels').onclick = levelList;
@@ -352,6 +384,8 @@
     else if (way) slide(way.dataset.dir);
     else if (G.view(s).live) say('點箭頭或滑動雪橇', '點箭頭或滑動');
   }
+  // 避免瀏覽器把快速滑動當成慣性捲動，吃掉接著點的工具列按鈕。
+  board.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   board.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary || motion || dialog.open || gesture) return;
     const token = e.target.closest('[data-animal]');
@@ -380,7 +414,7 @@
     if (dir) {
       e.preventDefault();
       if (!e.repeat) slide(dir);
-    } else if (/^[123]$/.test(e.key)) choose(Number(e.key)-1);
+    } else if (/^[1-4]$/.test(e.key)) choose(G.levels[s.level].roles.indexOf('FPBR'[Number(e.key)-1]));
     else if (e.key === 'Backspace' || e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (!e.repeat) undo();

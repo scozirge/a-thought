@@ -4,35 +4,38 @@
   const dirs = { U: [0, -1], R: [1, 0], D: [0, 1], L: [-1, 0] };
   const levels = data.map(({ grid, ...rest }) => {
     const cells = grid.join('');
-    const start = [...'FPR'].map(s => cells.indexOf(s)).filter(i => i >= 0);
-    return { ...rest, size: grid.length, cells, start, goal: cells.indexOf('*') };
+    const roles = [...'FPBR'].filter(role => cells.includes(role));
+    const start = roles.map(role => cells.indexOf(role));
+    return { ...rest, size: grid.length, cells, roles, start, goal: cells.indexOf('*') };
   });
-  const key = 'aurora-slide-v1';
+  const key = 'aurora-slide-v2', legacyKey = 'aurora-slide-v1';
   const fresh = () => ({
     level: 0, route: '', selected: 0, bid: null, best: levels.map(() => null), score: 0
   });
   const integer = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   const validBid = (l, n) => n === null || integer(n, l.minimum, l.limit);
 
-  // 計算到遇到障礙之前的所有格子。只有最後一格能停下來。
+  // 回傳可點的格子，最後一格是落點。雪兔只檢查兩格外的落點。
   function line(level, positions, actor, dir) {
     if (!integer(actor, 0, positions.length - 1) || !Object.hasOwn(dirs, dir)) return [];
     const [dx, dy] = dirs[dir], n = level.size;
+    const role = level.roles[actor], stride = role === 'R' ? 2 : 1;
     let x = positions[actor] % n, y = Math.floor(positions[actor] / n);
     const cells = [];
     for (;;) {
-      x += dx;
-      y += dy;
+      x += dx * stride;
+      y += dy * stride;
       const cell = y * n + x;
       if (x < 0 || x >= n || y < 0 || y >= n ||
           level.cells[cell] === '#' || positions.includes(cell)) return cells;
       cells.push(cell);
+      if (role === 'B' || role === 'R') return cells;
     }
   }
 
   function replay(level, route, limit = level.limit) {
     if (typeof route !== 'string' || route.length > limit * 2 ||
-        !/^(?:[012][URDL])*$/.test(route)) return null;
+        !/^(?:[0-3][URDL])*$/.test(route)) return null;
     const pos = level.start.slice();
     for (let i = 0; i < route.length; i += 2) {
       if (pos[0] === level.goal) return null;
@@ -100,18 +103,23 @@
     return { ...s, level, bid: null, route: '', selected: 0, score: s.score - Number(penalty) };
   }
 
-  function restore(raw) {
+  function restore(raw, legacy = false) {
     const clean = fresh();
     try {
       const r = JSON.parse(raw);
       if (!r || typeof r !== 'object') return clean;
       if (Number.isSafeInteger(r.score)) clean.score = r.score;
+      // 第七關起地圖和同伴走法都換了，舊路線與這些關卡的紀錄不再適用。
+      const sameMap = i => !legacy || i < 6;
       clean.best = levels.map((l, i) =>
-        integer(r.best?.[i], l.minimum, l.limit) ? r.best[i] : null);
+        sameMap(i) && integer(r.best?.[i], l.minimum, l.limit) ? r.best[i] : null);
       if (!integer(r.level, 0, levels.length - 1)) return clean;
       const level = levels[r.level];
       clean.level = r.level;
-      if (!validBid(level, r.bid) || !replay(level, r.route, r.bid ?? level.limit)) return clean;
+      if (!sameMap(r.level) || !validBid(level, r.bid)) return clean;
+      const pos = replay(level, r.route, r.bid ?? level.limit);
+      if (!pos || (legacy && r.bid === null && r.route.length === level.limit * 2 &&
+          pos[0] !== level.goal)) return clean;
       clean.bid = r.bid;
       clean.route = r.route;
       if (integer(r.selected, 0, level.start.length - 1)) clean.selected = r.selected;
@@ -119,7 +127,7 @@
     } catch { return clean; }
   }
 
-  const api = { levels, dirs, key, fresh, line, replay, view, move, select, call, undo, reward, restart, restore };
+  const api = { levels, dirs, key, legacyKey, fresh, line, replay, view, move, select, call, undo, reward, restart, restore };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Aurora = api;
 })();

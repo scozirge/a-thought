@@ -57,7 +57,10 @@ async function normal(p) {
   await shot(p, 'first');
   await p.click('#menu');
   await p.click(action('help'));
-  assert.match(await p.innerText('#content'), /小屋/);
+  const guide = await p.innerText('#content');
+  assert.match(guide, /小屋/);
+  assert.match(guide, /北極熊走 1 格/);
+  assert.match(guide, /雪兔跳 2 格/);
   await p.click(action('close'));
   assert.equal(await p.locator('#answer').isVisible(), false);
   await p.click('#menu');
@@ -71,7 +74,7 @@ async function normal(p) {
   assert.equal(await p.innerText('#used'), '1');
   await p.reload();
   assert.equal((await state(p)).route, '0R');
-  assert.equal(await p.innerText('#limit'), '19');
+  assert.equal(await p.innerText('#limit'), '4');
   await p.click('#menu');
   assert.equal(await p.getAttribute('#sound','aria-pressed'), 'true');
   await p.click('#dismiss');
@@ -129,12 +132,48 @@ async function normal(p) {
   await p.waitForSelector('dialog.win');
   assert.equal((await state(p)).score,2);
 }
+async function companions(p) {
+  await p.click(action('again'));
+  await chooseLevel(p,6);
+  await p.keyboard.press('3');
+  assert.match(await p.innerText('#feedback'), /北極熊走 1 格/);
+  assert.equal(await p.locator('.track').count(),0);
+  await p.click(mark('R'));
+  await wait(p);
+  assert.equal((await state(p)).route,'2R');
+  await swipe(p,2,'U');
+  assert.equal((await state(p)).route,'2R');
+  await chooseLevel(p,7);
+  await p.keyboard.press('4');
+  assert.match(await p.innerText('#feedback'), /雪兔跳 2 格/);
+  assert.equal(await p.locator('.track').count(),0);
+  assert.equal(await p.locator(mark('D')).count(),0);
+  await swipe(p,2,'L',false,true);
+  assert.equal((await state(p)).route,'');
+  await swipe(p,2,'L');
+  assert.equal((await state(p)).route,'2L');
+  await chooseLevel(p,9);
+  await p.click(animal(3));
+  assert.match(await p.getAttribute(mark('L'),'aria-label'),/雪兔往左跳到第2排第6格/);
+  await p.click(mark('L'));
+  await wait(p);
+  await p.reload();
+  assert.equal((await state(p)).route,'3L');
+  assert.equal(await p.getAttribute(animal(3),'aria-pressed'),'true');
+  await p.click('#undo');
+  assert.equal((await state(p)).route,'');
+  await layout(p);
+}
 async function allTen(p, boardOnly = false) {
   for (const [i,l] of G.levels.entries()) {
     assert.equal(await p.innerText('#stage'), '第 ' + (i+1) + ' 關');
     assert.equal(await p.innerText('#limit'), String(l.limit));
     assert.equal(await p.locator('#goal use').getAttribute('href'), '#i-house');
-    assert.equal(await p.locator('[data-animal="0"] use').getAttribute('href'), '#i-santa');
+    const icons = { F:'santa', P:'penguin', B:'bear', R:'rabbit' };
+    assert.equal(await p.locator('.actor').count(),l.roles.length);
+    for (const [a,role] of l.roles.entries()) {
+      assert.equal(await p.locator(animal(a) + ' use').getAttribute('href'), '#i-' + icons[role]);
+    }
     assert.equal(await p.locator('#terrain .wood').count(), l.cells.split('#').length-1);
     await layout(p);
     if (i === 0) await shot(p, 'play-' + p.viewportSize().width);
@@ -146,7 +185,7 @@ async function allTen(p, boardOnly = false) {
       const how = boardOnly ? 2 : j % 3;
       if (how === 0) await swipe(p,a,d);
       else if (how === 1) {
-        await p.keyboard.press(String(Number(a)+1));
+        await p.keyboard.press(String('FPBR'.indexOf(l.roles[a])+1));
         await p.keyboard.press(key[d]);
       } else {
         await p.click(animal(a));
@@ -210,9 +249,16 @@ async function mobile(p) {
   await wait(p);
   assert.equal((await state(p)).route,'1U');
   await p.tap('#undo');
+  assert.equal((await state(p)).route,'');
   await swipe(p,1,'U',true);
   assert.equal((await state(p)).route,'1U');
   await p.tap('#reset');
+  assert.equal((await state(p)).route,'');
+  await swipe(p,3,'L',true);
+  await swipe(p,2,'L',true);
+  assert.equal((await state(p)).route,'3L2L');
+  await p.tap('#reset');
+  assert.equal((await state(p)).route,'');
   for (const [w,h] of [[320,640],[360,800],[368,740],[375,760],[390,844],[412,880],[568,320],[844,390],[768,1024],[800,600],[800,480],[820,610],[945,650],[1024,768],[1280,720],[1366,768],[1366,624],[1536,864],[1600,1200]]) {
     await p.setViewportSize({width:w, height:h});
     await p.waitForTimeout(80);
@@ -235,6 +281,7 @@ async function mobile(p) {
     const cpu = await p.context().newCDPSession(p);
     await cpu.send('Emulation.setCPUThrottlingRate', {rate:4});
     await normal(p);
+    await companions(p);
     await p.close();
     await allTen(await open(browser, url, 1600,1200));
     await allTen(await open(browser, url, 800,600), true);
@@ -242,6 +289,11 @@ async function mobile(p) {
     const t = await open(browser, url + '?tip=true',945,670);
     await chooseLevel(t,9);
     assert.equal(await t.locator('#answer li').count(),10);
+    assert.equal(await t.locator('#answer use[href="#i-bear"]').count(),3);
+    assert.equal(await t.locator('#answer use[href="#i-rabbit"]').count(),1);
+    await t.keyboard.press('4');
+    await t.keyboard.press('ArrowLeft');
+    assert.equal(await t.locator('#answer .past').count(),1);
     await layout(t);
     const offline = await open(browser,pathToFileURL(path.join(dist,'極光滑行.html')).href,1024,768);
     assert.equal(await offline.evaluate(() => performance.getEntriesByType('resource').filter(r=>!r.name.startsWith('data:')).length),0);
