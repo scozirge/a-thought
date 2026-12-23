@@ -6,11 +6,11 @@ const game = require('../game.js');
 
 // 只從原始文字地圖重建棋盤和路線，不沿用遊戲的碰撞判斷。
 // 按層展開，合併同一層到相同局面的路線數，避免漏算另一個最優解。
-function solve(map, frozen = -1, allowLeap = true) {
+function solve(map, frozen = -1) {
   const n = map.grid.length;
   const grid = map.grid.join('');
   const home = grid.indexOf('*');
-  const roles = Array.from('FPBR').filter(role => grid.includes(role));
+  const roles = Array.from('FPB').filter(role => grid.includes(role));
   const start = roles.map(role => grid.indexOf(role));
   const jumps = [-n, 1, n, -1];
   let frontier = new Map([[start.join(), { p: start, ways: 1, path: '' }]]);
@@ -25,17 +25,15 @@ function solve(map, frozen = -1, allowLeap = true) {
         if (k === frozen) continue;
         for (const [d, jump] of jumps.entries()) {
           let cur = p[k];
-          const distance = roles[k] === 'R' ? 2 : roles[k] === 'B' ? 1 : n;
+          const distance = roles[k] === 'B' ? 1 : n;
           for (let step = 1; step <= distance; step++) {
             const dest = cur + jump;
             if (dest < 0 || dest >= n*n) break;
             if (Math.abs(jump) === 1 && Math.floor(cur/n) !== Math.floor(dest/n)) break;
-            const leap = allowLeap && roles[k] === 'R' && step === 1;
-            if (!leap && (grid[dest] === '#' || p.includes(dest))) break;
+            if (grid[dest] === '#' || p.includes(dest)) break;
             cur = dest;
           }
           if (cur === p[k]) continue;
-          if (roles[k] === 'R' && cur !== p[k] + 2*jump) continue;
           const route = path + k + 'URDL'[d];
           if (k === 0 && cur === home) {
             total += ways;
@@ -67,29 +65,34 @@ function play(state, path) {
   return state;
 }
 
-test('前五關能多走兩步，第六至九關能多走一步，第十關沒有多餘步數', () => {
-  assert.equal(maps.length, 10);
-  assert.deepEqual(maps.map(l => l.limit), [4,5,6,7,8,8,9,9,10,10]);
-  maps.forEach((l, i) => {
-    assert.equal(l.limit - l.minimum, i < 5 ? 2 : i < 9 ? 1 : 0);
-    if (i > 0) assert.ok(l.minimum >= maps[i-1].minimum);
-  });
-  assert.equal(maps.at(-1).minimum, maps.at(-1).limit);
+test('北極熊從三步開始練習，第九關加入企鵝，第十關最少十步', () => {
+  assert.deepEqual(maps.map(l => l.minimum), [2,3,4,5,6,7,3,4,4,10]);
+  assert.deepEqual(maps.map(l => l.limit), [4,5,6,7,8,8,5,6,6,11]);
+  assert.deepEqual(maps.slice(6).map(l => l.grid.length), [6,7,7,8]);
+  assert.deepEqual(game.levels.slice(6).map(l => l.roles.join('')), ['FB','FB','FPB','FPB']);
 });
 
 maps.forEach((m, i) => {
-  test('第 ' + (i+1) + ' 關最短解唯一、每位同伴必要、報最少步可通關', () => {
-    assert.ok(m.grid.every(row => row.length === m.grid.length && /^[.#*FPBR]+$/.test(row)));
+  test('第 ' + (i+1) + ' 關最短解完整、每位同伴必要、報最少步可通關', () => {
+    assert.ok(m.grid.every(row => row.length === m.grid.length && /^[.#*FPB]+$/.test(row)));
     const cells = m.grid.join('');
     assert.equal(cells.split('*').length, 2);
     assert.equal(cells.split('F').length, 2);
-    assert.equal(cells.split('P').length, i >= 3 ? 2 : 1);
-    assert.equal(cells.split('B').length, i === 6 || i >= 8 ? 2 : 1);
-    assert.equal(cells.split('R').length, i >= 7 ? 2 : 1);
-    assert.deepEqual(solve(m), { steps: m.minimum, ways: 1, path: m.answer });
+    assert.equal(cells.split('P').length, (i >= 3 && i < 6) || i >= 8 ? 2 : 1);
+    assert.equal(cells.split('B').length, i >= 6 ? 2 : 1);
+    const answers = [m.answer, ...(m.otherAnswers ?? [])];
+    const result = solve(m);
+    assert.equal(result.steps, m.minimum);
+    assert.equal(result.ways, i === 8 ? 3 : 1);
+    assert.equal(new Set(answers).size, result.ways);
+    assert.ok(answers.includes(result.path));
+    for (const path of answers) {
+      assert.equal(path.length, 2 * m.minimum);
+      assert.equal(game.replay(game.levels[i], path)[0], game.levels[i].goal);
+    }
     for (let k = 1; k < game.levels[i].start.length; k++) assert.equal(solve(m, k), null);
-    if (i === 7 || i === 9) assert.equal(solve(m, -1, false), null);
     const initial = game.restart(game.fresh(), i);
+    if (i >= 6) assert.equal(initial.selected, Number(m.answer[0]));
     const done = play(game.call(initial, m.minimum), m.answer);
     assert.equal(game.view(done).won, true);
     assert.equal(done.score, 3);
@@ -120,45 +123,74 @@ test('遇障礙停在前一格，滑過小屋不算送到，同伴停在小屋�
   assert.equal(count, 7);
 });
 
-test('北極熊只走一格，可以在空地停住，也不能走進樹或同伴的位置', () => {
+test('第七關有兩個起步方向，自己決定北極熊走多遠再換雪橇', () => {
   const start = game.restart(game.fresh(), 6);
   const l = game.levels[6];
-  assert.deepEqual(game.line(l, l.start, 2, 'R'), [21]);
-  const walk = play(start, '2R');
+  assert.equal(start.selected, 1);
+  assert.deepEqual(Object.keys(game.dirs).filter(d => game.line(l, l.start, 1, d).length), ['D','L']);
+  assert.deepEqual(game.line(l, l.start, 1, 'D'), [16]);
+  assert.equal(game.move(start, 1, 'R'), start);
+  const walk = game.move(start, start.selected, 'D');
+  assert.equal(walk.selected, 1);
   assert.equal(game.view(walk).used, 1);
-  assert.equal(game.view(walk).pos[2], 21);
-  assert.equal(game.move(walk, 2, 'U'), walk);
-  const below = play(start, '2D');
-  assert.equal(game.move(below, 2, 'D'), below);
-  assert.deepEqual(game.view(game.undo(walk)).pos, l.start);
+  assert.equal(game.view(game.move(walk, 0, 'R')).won, false);
+  const ready = game.move(walk, walk.selected, 'D');
+  assert.equal(ready.selected, 1);
+  assert.equal(game.view(ready).pos[1], 22);
+  assert.equal(game.view(game.move(ready, 0, 'R')).won, true);
+  assert.deepEqual(game.undo(walk), start);
+  assert.deepEqual(game.restart(walk), start);
 });
 
-test('雪兔能越過樹和北極熊，落點被占、撞樹或越界時不動也不扣步', () => {
-  const last = game.restart(game.fresh(), 9);
+test('第八關要在空地讓北極熊和雪橇各轉一次彎，北極熊不越界、不穿過角色', () => {
+  const start = game.restart(game.fresh(), 7);
+  const l = game.levels[7];
+  assert.deepEqual(game.line(l, l.start, 1, 'D'), [18]);
+  const walk = play(start, '1D');
+  assert.equal(walk.selected, 1);
+  assert.equal(game.view(walk).used, 1);
+  assert.deepEqual(game.restore(JSON.stringify(walk)), walk);
+  const top = play(start, '1U');
+  assert.equal(game.move(top, 1, 'U'), top);
+  const near = play(walk, '1R0R');
+  assert.deepEqual(game.view(near).pos, [18,19]);
+  assert.equal(game.move(near, 1, 'L'), near);
+  assert.equal(game.view(game.move(near, 0, 'D')).won, true);
+});
+
+test('後四關都能用完一般上限通關，第九關可以讓任一位同伴先出發', () => {
+  const paths = ['1L1R1D1D0R', '1U1D1D1R0R0D', '2R2L1D0R2R0U', '1U0R1R0R0D0L2U0R0D2L0U'];
+  paths.forEach((path,i) => {
+    const done = game.view(play(game.restart(game.fresh(), i+6), path));
+    assert.equal(done.won, true);
+    assert.equal(done.left, 0);
+  });
+  const level = maps[8];
+  const answers = [level.answer, ...level.otherAnswers];
+  assert.deepEqual(new Set(answers.map(path => path[0])), new Set(['1','2']));
+  for (const path of answers) {
+    const done = play(game.call(game.restart(game.fresh(), 8), level.minimum), path);
+    assert.equal(done.score, 3);
+  }
+});
+
+test('第十關十步最短解，雪橇滑過小屋後還得讓北極熊換位', () => {
+  const start = game.restart(game.fresh(), 9);
   const l = game.levels[9];
-  assert.deepEqual(game.line(l, l.start, 3, 'L'), [15]);
-  assert.equal(game.move(last, 3, 'U'), last);
-  const jumped = play(last, '3L');
-  assert.equal(game.view(jumped).pos[3], 15);
-  assert.equal(game.view(jumped).used, 1);
-  assert.deepEqual(game.restore(JSON.stringify(jumped)), jumped);
-  const right = play(last, '3R');
-  assert.equal(game.move(right, 3, 'R'), right);
-  const eighth = game.restart(game.fresh(), 7);
-  assert.equal(game.move(eighth, 2, 'D'), eighth);
-  const ninth = game.restart(game.fresh(), 8);
-  const blocked = play(ninth, '2L');
-  assert.equal(game.move(blocked, 3, 'R'), blocked);
-  const ready = play(blocked, '2L');
-  const leap = game.move(ready, 3, 'R');
-  assert.deepEqual(game.view(leap).pos.slice(2), [87,88]);
-  assert.equal(game.view(leap).used, 3);
-  assert.deepEqual(game.view(game.undo(leap)).pos, game.view(ready).pos);
+  assert.equal(game.call(start, 9), start);
+  assert.equal(game.call(start, 12), start);
+  const turn = play(start, l.answer.slice(0,-6));
+  const slide = game.line(l, game.view(turn).pos, 0, 'D');
+  assert.deepEqual(slide, [l.goal, l.goal + l.size]);
+  const past = game.move(turn, 0, 'D');
+  assert.equal(game.view(past).won, false);
+  assert.equal(game.view(game.move(past, 0, 'U')).won, false);
+  assert.equal(game.view(play(past, '2L0U')).won, true);
 });
 
 test('舊版保留總分與仍適用的進度，改版關卡開新局，不因縮短步數扣分', () => {
   const old = { ...game.fresh(), score: 16, best: [2,5,7,5,6,8,8,9,9,10], route: '0R' };
-  const fromOld = patch => game.restore(JSON.stringify({ ...old, ...patch }), true);
+  const fromOld = patch => game.restore(JSON.stringify({ ...old, ...patch }), game.legacyKey);
   assert.deepEqual(fromOld({}).best, [2,5,null,5,6,8,null,null,null,null]);
   assert.equal(fromOld({}).route, '0R');
   assert.equal(fromOld({ route: '0R0L0R0L' }).route, '');
@@ -169,7 +201,41 @@ test('舊版保留總分與仍適用的進度，改版關卡開新局，不因�
   assert.equal(moved.score, 16);
   assert.equal(moved.bid, null);
   assert.equal(moved.route, '');
-  assert.equal(moved.selected, 0);
+  assert.equal(moved.selected, 1);
+});
+
+test('第二版的進度能續玩前六關，第七關起換圖不扣分也不沿用舊路線', () => {
+  const old = { ...game.fresh(), score: 9, level: 6, bid: 8, selected: 2, route: '1L', best: [2,3,4,5,6,7,8,8,9,10] };
+  const load = patch => game.restore(JSON.stringify({ ...old, ...patch }), 'aurora-slide-v2');
+  assert.deepEqual(load({}), { ...game.restart(game.fresh(), 6), score: 9, best: [2,3,4,5,6,7,null,null,null,null] });
+  assert.equal(load({ level: 9, selected: 3, route: '3L' }).route, '');
+  const early = load({ level: 0, route: '0R0L0R0L', bid: null, selected: 0 });
+  assert.equal(game.view(early).undoable, true);
+  assert.equal(game.view(game.undo(early)).left, 1);
+});
+
+test('第三版重開第七至十關，第四至六版只重開換圖的第十關，保留總分', () => {
+  const old = { ...game.fresh(), score: 17, level: 8, bid: 4, selected: 1, route: '1D', best: [2,3,4,5,6,7,3,4,4,5] };
+  const restore = patch => game.restore(JSON.stringify({ ...old, ...patch }), 'aurora-slide-v3');
+  for (const level of [6,7,8,9]) {
+    const state = restore({ level });
+    assert.equal(state.route, '');
+    assert.equal(state.bid, null);
+    assert.equal(state.score, 17);
+    assert.deepEqual(state.best, [2,3,4,5,6,7,null,null,null,null]);
+  }
+  for (const key of ['aurora-slide-v4','aurora-slide-v5','aurora-slide-v6']) {
+    assert.ok(game.saveKeys.includes(key));
+    const recent = patch => game.restore(JSON.stringify({ ...old, ...patch }), key);
+    assert.equal(recent({}).route, '1D');
+    const last = recent({ level: 9, selected: 2, bid: 7, route: '1U' });
+    assert.equal(last.route, '');
+    assert.equal(last.bid, null);
+    assert.equal(last.selected, 1);
+    assert.equal(last.score, 17);
+    assert.deepEqual(last.best, [2,3,4,5,6,7,3,4,4,null]);
+    assert.equal(recent({ level: 9, route: '1U', bid: null }).route, '');
+  }
 });
 
 test('無效操作不扣步，退一步恢復相同局面，自動存檔只能還原合法移動', () => {

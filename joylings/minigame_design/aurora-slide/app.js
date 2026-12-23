@@ -6,8 +6,7 @@
   const characters = {
     F: { icon: 'santa', name: '聖誕老公公', verb: '滑' },
     P: { icon: 'penguin', name: '企鵝', verb: '滑' },
-    B: { icon: 'bear', name: '北極熊', verb: '走', hint: '北極熊走 1 格' },
-    R: { icon: 'rabbit', name: '雪兔', verb: '跳', hint: '雪兔跳 2 格，可越過樹和同伴' }
+    B: { icon: 'bear', name: '北極熊', verb: '走', hint: '北極熊走 1 格' }
   };
   const introduced = new Set();
   const words = { U: '上', R: '右', D: '下', L: '左' };
@@ -21,8 +20,12 @@
   let shown = -1, gesture = null, motion = null, noticeTimer;
   let bid, destination, cast;
   try {
-    const saved = localStorage.getItem(G.key);
-    s = saved === null ? G.restore(localStorage.getItem(G.legacyKey), true) : G.restore(saved);
+    for (const key of G.saveKeys) {
+      const saved = localStorage.getItem(key);
+      if (saved === null) continue;
+      s = G.restore(saved, key);
+      break;
+    }
     sound = localStorage.getItem(audioKey) === 'on';
   } catch { $('storage-note').hidden = false; }
 
@@ -75,7 +78,10 @@
     board.setAttribute('aria-label', l.size + ' 乘 ' + l.size + '，讓雪橇停在小屋');
     $('terrain').innerHTML = Array.from(l.cells, (c, i) => {
       if (c === '#') return '<div class="wood">' + icon('tree') + '</div>';
-      return (i % l.size + Math.floor(i / l.size)) % 2 ? '<div class="snow"></div>' : '<div></div>';
+      const snow = (i % l.size + Math.floor(i / l.size)) % 2;
+      const ice = c === '.' && [1,4,10].includes(i % 13) ?
+        '<svg class="ice" aria-hidden="true"><use href="#i-ice"/></svg>' : '';
+      return '<div' + (snow ? ' class="snow"' : '') + '>' + ice + '</div>';
     }).join('');
     locate($('goal'), l.goal, l.size);
     $('goal').setAttribute('aria-label', '收禮人家，第' + (Math.floor(l.goal / l.size)+1) +
@@ -114,14 +120,15 @@
   }
   function showAnswer(v) {
     if (!teacher) return;
-    const path = v.level.answer;
-    const prefix = path.startsWith(s.route);
+    const paths = [v.level.answer, ...(v.level.otherAnswers ?? [])];
+    const match = paths.find(path => path.startsWith(s.route));
+    const path = match ?? v.level.answer;
     const parts = path.match(/../g).map(([a, d], i) =>
-      '<li class="' + (prefix && i < v.used ? 'past' : '') + '">' + (i+1) +
+      '<li class="' + (match && i < v.used ? 'past' : '') + '">' + (i+1) +
       icon(cast[a].icon) + '<span class="sr">' + cast[a].name + '</span>' + ' ' + arrows[d] + '</li>');
     $('answer').hidden = false;
     $('answer').innerHTML = '<h2>從起點出發 · 最少 ' + v.level.minimum + ' 步</h2><ol>' +
-      parts.join('') + '</ol>' + (prefix ? '' : '<p>目前走法和最短路線不同。</p>');
+      parts.join('') + '</ol>' + (match ? '' : '<p>目前走法和最短路線不同。</p>');
   }
   function draw() {
     const v = G.view(s), l = v.level;
@@ -170,9 +177,12 @@
     const next = G.select(s, i);
     if (next === s) return;
     replace(next);
-    const piece = cast[i];
-    say('選了' + piece.name, introduced.has(piece) ? '' : piece.hint);
-    introduced.add(piece);
+    announceSelection('選了' + cast[i].name);
+  }
+  function announceSelection(text) {
+    const piece = cast[s.selected];
+    say(text, introduced.has(piece) ? '' : piece.hint);
+    if (piece.hint) introduced.add(piece);
   }
   function slide(dir, actor = s.selected) {
     if (motion || dialog.open) return;
@@ -204,20 +214,13 @@
     if (reduced.matches || !piece.animate) { finish(); return; }
     board.classList.add('busy');
     piece.classList.add('moving');
-    const pose = (t, lift = 0, zoom = 1, tilt = 0) => ({
+    const pose = (t, lift = 0, tilt = 0) => ({
       transform: 'translate(' + dx*100*(1-t) + '%,' + (dy*100*(1-t)-lift) + '%) ' +
-        'rotate(' + tilt + 'deg) scale(' + zoom + ')'
+        'rotate(' + tilt + 'deg)'
     });
-    const role = v.level.roles[actor];
-    if (role === 'R') {
-      // 最上排橫跳時只放大，讓耳朵留在棋盤內。
-      const lift = start < n && end < n ? 0 : 39;
+    if (v.level.roles[actor] === 'B') {
       motion = piece.animate([
-        pose(0), pose(.25, lift*.75, 1.1), pose(.5, lift, 1.18), pose(.75, lift*.75, 1.1), pose(1)
-      ], { duration: 310, easing: 'ease-in-out' });
-    } else if (role === 'B') {
-      motion = piece.animate([
-        pose(0), pose(.5, 8, 1, dx > 0 ? -8 : 8), pose(1)
+        pose(0), pose(.5, 8, dx > 0 ? -8 : 8), pose(1)
       ], { duration: 210, easing: 'ease-in-out' });
     } else {
       motion = piece.animate([pose(0), pose(1)], {
@@ -241,7 +244,7 @@
     }
     close();
     replace(G.restart(s, level, confirmed));
-    say('第 ' + (level+1) + ' 關');
+    announceSelection('第 ' + (level+1) + ' 關');
   }
 
   function btn(action, label, cls = 'primary') {
@@ -276,9 +279,9 @@
       const last = s.level === G.levels.length-1;
       const best = v.used === v.level.minimum;
       const finished = s.best.every(Boolean);
-      const title = finished && last ? '十關都過了！' : '送到了！';
-      modal('win', title,
-        '<div class="result-art">' + icon('santa') + icon('house') + '</div>' +
+      modal('win', '成功送達禮物!',
+        '<div class="result-art">' + icon('santa') + icon('gift') + icon('house') + '</div>' +
+        (finished && last ? '<p class="finished">十關都過了！</p>' : '') +
         '<p class="summary">' + (best ? icon('star') : '') + v.used + ' 步　<b>＋' + v.delta + ' 分</b></p>' +
         actions('again', '再玩一次', last ? 'levels' : 'next', last ? '選關' : '下一關'));
     } else {
@@ -316,7 +319,7 @@
     const v = G.view(s);
     const best = s.best[s.level];
     const record = best ? '<span>最佳 ' + best + ' 步</span>' : '';
-    const report = v.live && !v.atRisk ? btn('bid', icon('flag') + '報步數') : '';
+    const report = v.live && !v.atRisk ? btn('bid', icon('gift') + '報步數') : '';
     modal('options', '<span id="score">' + s.score + '</span> 分',
       '<div class="stats"><span>最少 ' + v.level.minimum + ' 步</span>' + record + '</div>' +
       report + '<div class="choices">' + btn('help', icon('help') + '玩法', 'pale') +
@@ -328,8 +331,7 @@
       '<div class="guide"><p>' + icon('house') + '讓雪橇停在小屋。</p>' +
       '<p>' + icon('santa') + '點箭頭或滑動角色，一次算一步。</p>' +
       '<p>' + icon('penguin') + '企鵝和雪橇滑到樹、同伴或邊界才停。</p>' +
-      '<p>' + icon('bear') + '北極熊走 1 格就停。</p>' +
-      '<p>' + icon('rabbit') + '雪兔跳 2 格，可越過樹和同伴。</p></div>' + btn('close', '知道了'));
+      '<p>' + icon('bear') + '北極熊走 1 格就停。</p></div>' + btn('close', '知道了'));
   }
   $('dismiss').onclick = close;
   $('levels').onclick = levelList;
@@ -414,11 +416,12 @@
     if (dir) {
       e.preventDefault();
       if (!e.repeat) slide(dir);
-    } else if (/^[1-4]$/.test(e.key)) choose(G.levels[s.level].roles.indexOf('FPBR'[Number(e.key)-1]));
+    } else if (/^[1-3]$/.test(e.key)) choose(G.levels[s.level].roles.indexOf('FPB'[Number(e.key)-1]));
     else if (e.key === 'Backspace' || e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (!e.repeat) undo();
     }
   });
   draw();
+  if (!s.route && cast[s.selected].hint) announceSelection('第 ' + (s.level+1) + ' 關');
 })();

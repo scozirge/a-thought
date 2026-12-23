@@ -18,7 +18,7 @@
 
 [第五次課程：女巫的藥水訂單](https://scozirge.github.io/classroom/#fifth-course) · [月見藥水舖單機 H5](https://scozirge.github.io/a-thought/witch-potions/)：十關、十位不同客人，使用 2～5 個無刻度量杯。第一關直接裝杯入鍋，第 5 關起進階，最後三關挑戰；支援大字圖像介面、撤回、提示與進度保存。兩人可共用一台電腦輪流操作。
 
-[第十四週課程・聖誕送禮](https://scozirge.github.io/classroom/#fourteenth-course) · [開始遊戲](https://scozirge.github.io/aurora-slide/)。單機 10 關。企鵝直線滑，北極熊走 1 格，雪兔跳 2 格。移動同伴，讓雪橇在限定步數內剛好停在小屋。最後一關要用 10 步送到。
+[第十四週課程・聖誕送禮](https://scozirge.github.io/classroom/#fourteenth-course) · [開始遊戲](https://scozirge.github.io/aurora-slide/)。單機 10 關。企鵝直線滑，北極熊一次走 1 格。第七關先練習讓北極熊幫雪橇停下，第八關練習轉彎，第九關起企鵝和北極熊一起幫忙。
 
 [第十三週課程・小戰略](https://scozirge.github.io/classroom/#thirteenth-course) · [開始遊戲](https://scozirge.github.io/island-rally/)。單機共 10 關，也可開房讓 2～8 人連線。選一個星座，從自己的地盤拖到別塊地，派出小隊。
 

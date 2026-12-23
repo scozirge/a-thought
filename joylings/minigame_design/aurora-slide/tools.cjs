@@ -2,14 +2,18 @@
 const http = require('node:http');
 const path = require('node:path');
 const fs = require('node:fs');
-const types = { '.css':'text/css', '.js':'text/javascript', '.html':'text/html' };
-const files = ['index.html','art.js','levels.js','game.js','app.js','styles.css'];
+const types = { '.css':'text/css', '.js':'text/javascript', '.html':'text/html', '.webp':'image/webp' };
+const background = 'assets/christmas-valley.webp';
+const files = ['index.html','art.js','levels.js','game.js','app.js','styles.css',background];
 const read = name => fs.readFileSync(path.join(__dirname, name));
+function inlineStyle() {
+  return read('styles.css').toString().replace(background, 'data:image/webp;base64,' + read(background).toString('base64'));
+}
 function build() {
   const dir = path.join(__dirname, 'dist');
-  fs.mkdirSync(path.join(dir, 'h5'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'h5', 'assets'), { recursive: true });
   for (const f of files) fs.copyFileSync(path.join(__dirname, f), path.join(dir, 'h5', f));
-  const style = read('styles.css').toString();
+  const style = inlineStyle();
   const html = read('index.html').toString()
     .replace('<link rel="stylesheet" href="styles.css">', () => '<style>' + style + '</style>')
     .replace(/<script defer src="[^"]+"><\/script>/g, '')
@@ -34,4 +38,4 @@ if (require.main === module) {
     instance.on('listening', () => console.log('http://127.0.0.1:' + instance.address().port + '/'));
   }
 }
-module.exports = { server, build };
+module.exports = { server, build, inlineStyle };

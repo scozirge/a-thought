@@ -33,6 +33,17 @@ async function chooseLevel(p, i) {
   await p.click('#levels');
   await p.click('[data-level="' + i + '"]');
 }
+async function checkArt(p) {
+  const missing = await p.evaluate(async () => {
+    const bg = getComputedStyle(document.body).backgroundImage;
+    const scene = new Image();
+    scene.src = bg.slice(5,-2);
+    await scene.decode();
+    return Array.from(document.querySelectorAll('use'), el => el.getAttribute('href'))
+      .filter(id => !document.querySelector(id));
+  });
+  assert.deepEqual(missing, []);
+}
 async function swipe(p, actor, dir, touch = false, cancel = false) {
   const b = await p.locator(animal(actor)).boundingBox();
   const x = b.x + b.width/2, y = b.y + b.height/2;
@@ -56,11 +67,12 @@ async function swipe(p, actor, dir, touch = false, cancel = false) {
 async function normal(p) {
   await shot(p, 'first');
   await p.click('#menu');
+  await checkArt(p);
   await p.click(action('help'));
   const guide = await p.innerText('#content');
   assert.match(guide, /小屋/);
   assert.match(guide, /北極熊走 1 格/);
-  assert.match(guide, /雪兔跳 2 格/);
+  assert.doesNotMatch(guide, /兔/);
   await p.click(action('close'));
   assert.equal(await p.locator('#answer').isVisible(), false);
   await p.click('#menu');
@@ -135,31 +147,48 @@ async function normal(p) {
 async function companions(p) {
   await p.click(action('again'));
   await chooseLevel(p,6);
-  await p.keyboard.press('3');
   assert.match(await p.innerText('#feedback'), /北極熊走 1 格/);
+  assert.equal(await p.getAttribute(animal(1),'aria-pressed'),'true');
   assert.equal(await p.locator('.track').count(),0);
-  await p.click(mark('R'));
+  assert.equal(await p.locator('.mark').count(),2);
+  await p.click(mark('D'));
   await wait(p);
-  assert.equal((await state(p)).route,'2R');
-  await swipe(p,2,'U');
-  assert.equal((await state(p)).route,'2R');
-  await chooseLevel(p,7);
-  await p.keyboard.press('4');
-  assert.match(await p.innerText('#feedback'), /雪兔跳 2 格/);
-  assert.equal(await p.locator('.track').count(),0);
-  assert.equal(await p.locator(mark('D')).count(),0);
-  await swipe(p,2,'L',false,true);
+  assert.equal((await state(p)).route,'1D');
+  assert.equal(await p.getAttribute(animal(1),'aria-pressed'),'true');
+  await p.click('#undo');
+  assert.equal((await state(p)).selected,1);
+  await p.click(mark('D'));
+  await wait(p);
+  await p.click(mark('D'));
+  await wait(p);
+  assert.equal((await state(p)).route,'1D1D');
+  await p.click(animal(0));
+  assert.equal(await p.locator('.mark.arrive').count(),1);
+  await p.click(mark('R'));
+  await p.waitForSelector('dialog.win');
+  await p.click(action('next'));
+  assert.equal(await p.innerText('#stage'),'第 8 關');
+  assert.equal(await p.getAttribute(animal(1),'aria-pressed'),'true');
+  assert.equal(await p.locator('.mark').count(),3);
+  await swipe(p,1,'L',false,true);
   assert.equal((await state(p)).route,'');
-  await swipe(p,2,'L');
-  assert.equal((await state(p)).route,'2L');
+  await swipe(p,1,'L');
+  assert.equal((await state(p)).route,'1L');
+  await p.reload();
+  assert.equal((await state(p)).route,'1L');
+  assert.equal(await p.getAttribute(animal(1),'aria-pressed'),'true');
+  await p.click('#reset');
+  assert.equal((await state(p)).route,'');
   await chooseLevel(p,9);
-  await p.click(animal(3));
-  assert.match(await p.getAttribute(mark('L'),'aria-label'),/雪兔往左跳到第2排第6格/);
-  await p.click(mark('L'));
+  await p.keyboard.press('3');
+  assert.equal((await state(p)).selected,2);
+  assert.match(await p.getAttribute(mark('D'),'aria-label'),/北極熊往下走到第6排第5格/);
+  await p.keyboard.press('4');
+  assert.equal((await state(p)).selected,2);
+  await p.click(mark('D'));
   await wait(p);
   await p.reload();
-  assert.equal((await state(p)).route,'3L');
-  assert.equal(await p.getAttribute(animal(3),'aria-pressed'),'true');
+  assert.equal((await state(p)).route,'2D');
   await p.click('#undo');
   assert.equal((await state(p)).route,'');
   await layout(p);
@@ -169,7 +198,7 @@ async function allTen(p, boardOnly = false) {
     assert.equal(await p.innerText('#stage'), '第 ' + (i+1) + ' 關');
     assert.equal(await p.innerText('#limit'), String(l.limit));
     assert.equal(await p.locator('#goal use').getAttribute('href'), '#i-house');
-    const icons = { F:'santa', P:'penguin', B:'bear', R:'rabbit' };
+    const icons = { F:'santa', P:'penguin', B:'bear' };
     assert.equal(await p.locator('.actor').count(),l.roles.length);
     for (const [a,role] of l.roles.entries()) {
       assert.equal(await p.locator(animal(a) + ' use').getAttribute('href'), '#i-' + icons[role]);
@@ -177,6 +206,7 @@ async function allTen(p, boardOnly = false) {
     assert.equal(await p.locator('#terrain .wood').count(), l.cells.split('#').length-1);
     await layout(p);
     if (i === 0) await shot(p, 'play-' + p.viewportSize().width);
+    if (i === 6) await shot(p,'practice-' + p.viewportSize().width);
     if (i === 9) await shot(p,'last-' + p.viewportSize().width);
     await p.click('#bid');
     assert.equal(await p.innerText('#bid-value'),l.minimum + ' 步');
@@ -185,7 +215,7 @@ async function allTen(p, boardOnly = false) {
       const how = boardOnly ? 2 : j % 3;
       if (how === 0) await swipe(p,a,d);
       else if (how === 1) {
-        await p.keyboard.press(String('FPBR'.indexOf(l.roles[a])+1));
+        await p.keyboard.press(String('FPB'.indexOf(l.roles[a])+1));
         await p.keyboard.press(key[d]);
       } else {
         await p.click(animal(a));
@@ -195,11 +225,13 @@ async function allTen(p, boardOnly = false) {
       assert.equal(await p.innerText('#used'),String(j + 1));
     }
     await p.waitForSelector('dialog.win');
+    assert.equal(await p.innerText('#dialog-title'),'成功送達禮物!');
+    assert.equal(await p.locator('.result-art use[href="#i-gift"]').count(),1);
     assert.equal((await state(p)).score, (i+1)*3);
     assert.equal((await state(p)).best[i], l.minimum);
     if (i !== 9) await p.click(action('next'));
   }
-  assert.match(await p.innerText('#dialog-title'),/十關/);
+  assert.equal(await p.innerText('dialog.win .finished'),'十關都過了！');
   await p.click(action('levels'));
   assert.equal(await p.locator('.list .done').count(),10);
   await p.reload();
@@ -254,11 +286,19 @@ async function mobile(p) {
   assert.equal((await state(p)).route,'1U');
   await p.tap('#reset');
   assert.equal((await state(p)).route,'');
-  await swipe(p,3,'L',true);
-  await swipe(p,2,'L',true);
-  assert.equal((await state(p)).route,'3L2L');
+  await swipe(p,2,'D',true);
+  await swipe(p,1,'U',true);
+  assert.equal((await state(p)).route,'2D1U');
   await p.tap('#reset');
   assert.equal((await state(p)).route,'');
+  // 最後一關的步數與上限都是兩位數，窄螢幕也要看得到整個工具列。
+  for (const [a,d] of ('0L'+G.levels[9].answer.slice(0,-2)).match(/../g)) {
+    await p.tap(animal(a));
+    await p.tap(mark(d));
+    await wait(p);
+  }
+  assert.equal(await p.innerText('#used'),'10');
+  assert.equal(await p.innerText('#limit'),'11');
   for (const [w,h] of [[320,640],[360,800],[368,740],[375,760],[390,844],[412,880],[568,320],[844,390],[768,1024],[800,600],[800,480],[820,610],[945,650],[1024,768],[1280,720],[1366,768],[1366,624],[1536,864],[1600,1200]]) {
     await p.setViewportSize({width:w, height:h});
     await p.waitForTimeout(80);
@@ -287,18 +327,33 @@ async function mobile(p) {
     await allTen(await open(browser, url, 800,600), true);
     await mobile(await open(browser, url, 390,844,true));
     const t = await open(browser, url + '?tip=true',945,670);
+    await chooseLevel(t,8);
+    assert.equal(await t.locator('#answer li').count(),4);
+    assert.equal(await t.locator('#answer use[href="#i-penguin"]').count(),1);
+    await t.keyboard.press('3');
+    await t.keyboard.press('ArrowRight');
+    assert.equal(await t.locator('#answer .past').count(),1);
+    assert.equal(await t.locator('#answer li:first-child use').getAttribute('href'),'#i-bear');
+    assert.equal(await t.locator('#answer p').count(),0);
     await chooseLevel(t,9);
     assert.equal(await t.locator('#answer li').count(),10);
-    assert.equal(await t.locator('#answer use[href="#i-bear"]').count(),3);
-    assert.equal(await t.locator('#answer use[href="#i-rabbit"]').count(),1);
-    await t.keyboard.press('4');
-    await t.keyboard.press('ArrowLeft');
-    assert.equal(await t.locator('#answer .past').count(),1);
+    assert.equal(await t.locator('#answer use[href="#i-bear"]').count(),2);
+    assert.equal(await t.locator('#answer use[href="#i-penguin"]').count(),2);
     await layout(t);
+    for (const [i,[a,d]] of G.levels[9].answer.match(/../g).entries()) {
+      await t.keyboard.press(String(Number(a)+1));
+      await t.keyboard.press(key[d]);
+      await wait(t);
+      assert.equal(await t.locator('#answer .past').count(),i+1);
+      assert.equal(await t.locator('#answer li:first-child use').getAttribute('href'),'#i-penguin');
+      assert.equal(await t.locator('#answer p').count(),0);
+    }
+    await t.waitForSelector('dialog.win');
     const offline = await open(browser,pathToFileURL(path.join(dist,'極光滑行.html')).href,1024,768);
     assert.equal(await offline.evaluate(() => performance.getEntriesByType('resource').filter(r=>!r.name.startsWith('data:')).length),0);
     await offline.context().setOffline(true);
     await offline.reload();
+    await checkArt(offline);
     await offline.click(mark('R'));
     await offline.click(mark('U'));
     await offline.waitForSelector('dialog.win');
