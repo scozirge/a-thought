@@ -8,7 +8,6 @@
     P: { icon: 'penguin', name: '企鵝', verb: '滑' },
     B: { icon: 'bear', name: '北極熊', verb: '走', hint: '北極熊走 1 格' }
   };
-  const introduced = new Set();
   const words = { U: '上', R: '右', D: '下', L: '左' };
   const arrows = { U: '↑', R: '→', D: '↓', L: '←' };
   const shortcuts = { ArrowUp:'U', ArrowRight:'R', ArrowDown:'D', ArrowLeft:'L', w:'U', d:'R', s:'D', a:'L' };
@@ -16,10 +15,8 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const teacher = new URLSearchParams(location.search).get('tip') === 'true';
   const progressKey = teacher ? G.teacherKey : G.key;
-  const audioKey = G.legacyKey + '-audio';
-  let s = G.fresh(), sound = false, audio;
-  let shown = -1, gesture = null, motion = null, noticeTimer;
-  let bid, destination, cast;
+  let s = G.fresh();
+  let shown = -1, gesture = null, motion = null, noticeTimer, cast;
   try {
     for (const key of teacher ? [G.teacherKey] : G.saveKeys) {
       const saved = localStorage.getItem(key);
@@ -27,43 +24,18 @@
       s = G.restore(saved, key);
       break;
     }
-    sound = localStorage.getItem(audioKey) === 'on';
   } catch { $('storage-note').hidden = false; }
 
   function save() {
     try { localStorage.setItem(progressKey, JSON.stringify(s)); }
     catch { $('storage-note').hidden = false; }
   }
-  function soundButton() {
-    const b = $('sound');
-    if (!b) return;
-    b.setAttribute('aria-pressed', String(sound));
-    b.innerHTML = icon(sound ? 'sound' : 'quiet') + (sound ? '音效開' : '音效關');
-  }
-  function chime(notes) {
-    if (!sound || !window.AudioContext) return;
-    try {
-      audio ??= new AudioContext();
-      if (audio.state === 'suspended') audio.resume().catch(() => {});
-      notes.forEach((hz, i) => {
-        const start = audio.currentTime + .107 * i;
-        const note = audio.createOscillator(), gain = audio.createGain();
-        note.frequency.value = hz;
-        gain.gain.setValueAtTime(.001, start);
-        gain.gain.exponentialRampToValueAtTime(.09, start + .014);
-        gain.gain.exponentialRampToValueAtTime(.001, start + .32);
-        note.connect(gain).connect(audio.destination);
-        note.start(start);
-        note.stop(start + .34);
-      });
-    } catch { sound = false; soundButton(); }
-  }
-  function say(text, hint = '') {
+  function say(text, visible = false) {
     clearTimeout(noticeTimer);
     const feedback = $('feedback');
-    feedback.textContent = hint || text;
-    feedback.classList.toggle('sr', !hint);
-    if (hint) {
+    feedback.textContent = text;
+    feedback.classList.toggle('sr', !visible);
+    if (visible) {
       const v = G.view(s);
       feedback.classList.toggle('high', v.pos[s.selected] >= v.level.cells.length / 2);
       noticeTimer = setTimeout(() => feedback.classList.add('sr'), 1500);
@@ -153,17 +125,11 @@
     });
     showRoutes(v);
     $('undo').disabled = !v.undoable;
-    $('bid').disabled = v.atRisk;
-    const after = v.won ? (s.level < G.levels.length - 1 ? '下一關' : '選關') : '重來';
-    const label = v.live ? '走了 ' + v.used + ' 步，上限 ' + v.limit + ' 步，' +
-      '最少 ' + l.minimum + ' 步' + (v.atRisk ? '，挑戰中' : '，報步數') : after;
-    $('bid').classList.toggle('pledged', v.pledged);
-    $('bid').classList.toggle('low', v.left <= 2 && v.live);
-    $('bid').setAttribute('aria-label', label);
-    $('bid').title = label;
-    $('counter').hidden = !v.live;
-    $('after').hidden = v.live;
-    $('after').textContent = after;
+    $('counter').classList.toggle('low', v.left <= 2);
+    $('counter').setAttribute('aria-label', '走了 ' + v.used + ' 步，上限 ' + v.limit + ' 步');
+    $('counter').hidden = v.won;
+    $('after').hidden = !v.won;
+    $('after').textContent = s.level === G.levels.length - 1 ? '選關' : '下一關';
     showAnswer(v);
   }
 
@@ -178,12 +144,7 @@
     const next = G.select(s, i);
     if (next === s) return;
     replace(next);
-    announceSelection('選了' + cast[i].name);
-  }
-  function announceSelection(text) {
-    const piece = cast[s.selected];
-    say(text, introduced.has(piece) ? '' : piece.hint);
-    if (piece.hint) introduced.add(piece);
+    say('選了' + cast[i].name);
   }
   function slide(dir, actor = s.selected) {
     if (motion || dialog.open) return;
@@ -192,7 +153,7 @@
     const next = G.move(s, actor, dir);
     if (next === s) {
       choose(actor);
-      say('這邊被擋住了', '這邊被擋住了');
+      say('這邊被擋住了', true);
       return;
     }
     const v = G.view(next), n = v.level.size;
@@ -205,13 +166,10 @@
       board.classList.remove('busy');
       piece.classList.remove('moving');
       motion = null;
-      if (v.won || v.lost) {
-        chime(v.won ? [523,659,784,1047] : [392,294]);
-        result();
-      } else if (passed) say('滑過頭了，要停在小屋', '滑過頭了！');
+      if (v.won || v.lost) result(v);
+      else if (passed) say('滑過頭了！', true);
       else say(cast[actor].name + '往' + words[dir] + cast[actor].verb + '，剩下 ' + v.left + ' 步');
     };
-    chime([392 + 60 * actor]);
     if (reduced.matches || !piece.animate) { finish(); return; }
     board.classList.add('busy');
     piece.classList.add('moving');
@@ -235,17 +193,11 @@
     replace(G.undo(s));
     say('剩下 ' + G.view(s).left + ' 步');
   }
-  function change(level, confirmed = false) {
+  function change(level) {
     if (motion || !G.canPlay(s, level, teacher)) return;
-    if (!confirmed && G.view(s).atRisk) {
-      destination = level;
-      modal('leave', '放棄這次挑戰？', '<p>離開會扣 1 分。</p>' +
-        actions('close', '繼續玩', 'leave', '放棄'));
-      return;
-    }
     close();
-    replace(G.restart(s, level, { confirmed, teacher }));
-    announceSelection('第 ' + (level+1) + ' 關');
+    replace(G.restart(s, level, { teacher }));
+    say('第 ' + (level+1) + ' 關');
   }
 
   function btn(action, label, cls = 'primary') {
@@ -264,91 +216,40 @@
   }
   function levelList() {
     if (motion) return;
-    const tiles = G.levels.map((l, i) => {
+    const tiles = G.levels.map((_, i) => {
       if (!G.canPlay(s, i, teacher)) {
         return '<button data-level="' + i + '" disabled aria-label="第 ' + (i+1) +
           ' 關，尚未解鎖" title="先通過第 ' + i + ' 關">' + (i+1) + icon('lock') + '</button>';
       }
-      const best = s.best[i];
-      const mark = best === l.minimum ? icon('star') : best ? icon('check') : '';
-      const record = best ? '最佳 ' + best + ' 步' : '未完成';
-      return '<button data-level="' + i + '" class="' + (best ? 'done' : '') +
+      const done = s.best[i] !== null;
+      const record = done ? '已通過' : '未完成';
+      return '<button data-level="' + i + '" class="' + (done ? 'done' : '') +
         '" aria-current="' + (i === s.level) + '" aria-label="第 ' + (i+1) + ' 關，' +
-        record + '" title="' + record + '">' + (i+1) + mark + '</button>';
+        record + '">' + (i+1) + (done ? icon('check') : '') + '</button>';
     });
     modal('levels', '選關', '<div class="list">' + tiles.join('') + '</div>');
   }
-  function result() {
-    const v = G.view(s);
+  function result(v) {
     if (v.won) {
       const last = s.level === G.levels.length-1;
-      const best = v.used === v.level.minimum;
       const finished = s.best.every(Boolean);
       modal('win', '成功送達禮物!',
         '<div class="result-art">' + icon('santa') + icon('gift') + icon('house') + '</div>' +
         (finished && last ? '<p class="finished">十關都過了！</p>' : '') +
-        '<p class="summary">' + (best ? icon('star') : '') + v.used + ' 步　<b>＋' + v.delta + ' 分</b></p>' +
         actions('again', '再玩一次', last ? 'levels' : 'next', last ? '選關' : '下一關'));
     } else {
-      modal('loss', v.pledged ? '挑戰沒成功' : '步數用完了',
-        (v.pledged ? '<b class="points">−1 分</b>' + actions('again', '重來', 'bid', '再報一次')
-          : actions('again', '重來', 'undo', '退一步')));
+      modal('loss', '步數用完了', actions('again', '重來', 'undo', '退一步'));
     }
-  }
-  function bidInfo() {
-    const l = G.levels[s.level];
-    $('bid-value').textContent = bid + ' 步';
-    $('bid-points').textContent = '成功 ＋' + G.reward(l, bid) + ' 分';
-    if (l.minimum !== l.limit) {
-      content.querySelector('[data-action="minus"]').disabled = bid === l.minimum;
-      content.querySelector('[data-action="plus"]').disabled = bid === l.limit;
-    }
-  }
-  function bidDialog() {
-    const v = G.view(s);
-    bid = s.bid ?? v.level.minimum;
-    const stepper = v.level.minimum === v.level.limit ?
-      '<div class="stepper"><output id="bid-value"></output></div>' :
-      '<div class="stepper"><button class="pale" data-action="minus" aria-label="少一步">' +
-        icon('minus') + '</button><output id="bid-value" aria-live="polite"></output>' +
-        '<button class="pale" data-action="plus" aria-label="多一步">' + icon('plus') + '</button></div>';
-    modal('pledge', '報步數', '<p>最少 ' + v.level.minimum + ' 步</p>' + stepper +
-      '<div class="earn"><b id="bid-points"></b>　<em>失敗 −1 分</em></div>' +
-      '<p>從頭開始，不能退步。</p>' +
-      actions(v.pledged && !v.used ? 'unbid' : 'close', v.pledged && !v.used ? '取消報步' : '先不要',
-        'commit', '開始'));
-    bidInfo();
-  }
-  function menu() {
-    if (motion) return;
-    const v = G.view(s);
-    const best = s.best[s.level];
-    const record = best ? '<span>最佳 ' + best + ' 步</span>' : '';
-    const report = v.live && !v.atRisk ? btn('bid', icon('gift') + '報步數') : '';
-    modal('options', '<span id="score">' + s.score + '</span> 分',
-      '<div class="stats"><span>最少 ' + v.level.minimum + ' 步</span>' + record + '</div>' +
-      report + '<div class="choices">' + btn('help', icon('help') + '玩法', 'pale') +
-      '<button id="sound" class="pale" data-action="sound"></button></div>');
-    soundButton();
-  }
-  function help() {
-    modal('how', '怎麼玩？',
-      '<div class="guide"><p>' + icon('house') + '讓雪橇停在小屋。</p>' +
-      '<p>' + icon('santa') + '點箭頭或滑動角色，一次算一步。</p>' +
-      '<p>' + icon('penguin') + '企鵝和雪橇滑到樹、同伴或邊界才停。</p>' +
-      '<p>' + icon('bear') + '北極熊走 1 格就停。</p></div>' + btn('close', '知道了'));
   }
   $('dismiss').onclick = close;
   $('levels').onclick = levelList;
-  $('menu').onclick = menu;
   $('undo').onclick = undo;
   $('reset').onclick = () => change(s.level);
-  $('bid').onclick = () => {
-    if (motion) return;
-    const v = G.view(s);
-    if (v.won) s.level === G.levels.length - 1 ? levelList() : change(s.level + 1);
-    else if (v.lost) change(s.level);
-    else bidDialog();
+  $('after').onclick = () => {
+    if (!motion && G.view(s).won) {
+      if (s.level === G.levels.length - 1) levelList();
+      else change(s.level + 1);
+    }
   };
   content.addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -360,28 +261,10 @@
       return;
     }
     switch (b.dataset.action) {
-      case 'close': close(); break;
-      case 'help': help(); break;
-      case 'sound':
-        sound = !sound;
-        chime([523,784]);
-        soundButton();
-        try { localStorage.setItem(audioKey, sound ? 'on' : 'off'); } catch {}
-        break;
-      case 'leave': change(destination, true); break;
       case 'again': change(s.level); break;
       case 'next': change(s.level + 1); break;
       case 'levels': levelList(); break;
       case 'undo': close(); undo(); break;
-      case 'bid': bidDialog(); break;
-      case 'minus': bid--; bidInfo(); break;
-      case 'plus': bid++; bidInfo(); break;
-      case 'unbid': close(); replace(G.call(s, null)); break;
-      case 'commit':
-        close();
-        replace(G.call(G.restart(s, s.level, { teacher }), bid));
-        say('挑戰 ' + bid + ' 步');
-        break;
     }
   });
   function tap(target) {
@@ -389,7 +272,6 @@
     const way = target.closest('[data-dir]');
     if (token) choose(Number(token.dataset.animal));
     else if (way) slide(way.dataset.dir);
-    else if (G.view(s).live) say('點箭頭或滑動雪橇', '點箭頭或滑動');
   }
   // 避免瀏覽器把快速滑動當成慣性捲動，吃掉接著點的工具列按鈕。
   board.addEventListener('touchmove', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
@@ -428,5 +310,4 @@
     }
   });
   draw();
-  if (!s.route && cast[s.selected].hint) announceSelection('第 ' + (s.level+1) + ' 關');
 })();

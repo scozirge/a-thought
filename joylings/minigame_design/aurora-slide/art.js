@@ -1,19 +1,13 @@
 // 所有圖形共用同一份定義，從本機直接開啟也能顯示。
 (() => {
   const icons = {
-    sound: '<path d="M3 9h4l5-5v16l-5-5H3zm13-1q4 4 0 8m3-11q7 7 0 14"/>',
-    quiet: '<path d="M3 9h4l5-5v16l-5-5H3zm13 0 6 6m-6 0 6-6"/>',
-    help: '<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3.1 3.1 0 1 1 4.4 2.8Q12 12.4 12 14m0 3v.1"/>',
     undo: '<path d="m9 4-6 6 6 6M3 10h11a6 6 0 0 1 0 12h-3"/>',
     reset: '<path d="M4 4v6h6M4 10a8.4 8.4 0 1 1 .7 6"/>',
-    menu: '<g fill="currentColor" stroke="none"><circle cx="4" cy="12" r="2.25"/><circle cx="12" cy="12" r="2.25"/><circle cx="20" cy="12" r="2.25"/></g>',
     grid: '<path fill="currentColor" stroke="none" d="M2 2h8.5v8.5H2zm11.5 0H22v8.5h-8.5zM2 13.5h8.5V22H2zm11.5 0H22V22h-8.5z"/>',
     close: '<path d="m5 5 14 14M19 5 5 19"/>',
     go: '<path d="M3 12q7-.5 17 0M13 4.5l7.5 7.5-7.5 7.5" stroke-width="3.1"/>',
     check: '<path d="m3 12 6 6L21 5"/>',
-    lock: '<path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M12 15v2"/>',
-    minus: '<path d="M4 12h16"/>',
-    plus: '<path d="M4 12h16M12 4v16"/>'
+    lock: '<path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M12 15v2"/>'
   };
   const defs = Object.entries(icons).map(([id, body]) =>
     '<symbol id="i-'+id+'" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'+body+'</g></symbol>'
@@ -32,9 +26,6 @@
       <ellipse cx="1.5" rx="1.9" ry="4.1" fill="#0d161e" stroke="none"/>
     </g>
   </defs>
-  <symbol id="i-star" viewBox="-14 -14 28 28">
-    <use href="#star-shape" stroke="#342324" stroke-width="2" stroke-linejoin="round"/>
-  </symbol>
   <symbol id="i-gift" viewBox="-22 -15 44 44">
     <use href="#parcel" transform="rotate(-5)"/>
   </symbol>

@@ -14,10 +14,9 @@
   const saveKeys = [key, previousKey, ...sameFirstNine, 'aurora-slide-v3', 'aurora-slide-v2', legacyKey];
   const firstActor = l => l.roles.indexOf(l.firstRole ?? 'F');
   const fresh = () => ({
-    level: 0, route: '', selected: 0, bid: null, best: levels.map(() => null), score: 0
+    level: 0, route: '', selected: 0, best: levels.map(() => null)
   });
   const integer = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-  const validBid = (l, n) => n === null || integer(n, l.minimum, l.limit);
 
   // 回傳可點的格子，最後一格是落點。北極熊在相鄰的第一格就停。
   function line(level, positions, actor, dir) {
@@ -37,8 +36,8 @@
     }
   }
 
-  function replay(level, route, limit = level.limit) {
-    if (typeof route !== 'string' || route.length > limit * 2 ||
+  function replay(level, route) {
+    if (typeof route !== 'string' || route.length > level.limit * 2 ||
         !/^(?:[0-2][URDL])*$/.test(route)) return null;
     const pos = level.start.slice();
     for (let i = 0; i < route.length; i += 2) {
@@ -52,32 +51,20 @@
   }
 
   function view(s) {
-    const level = levels[s.level], limit = s.bid ?? level.limit;
-    const pos = replay(level, s.route, limit);
+    const level = levels[s.level], limit = level.limit;
+    const pos = replay(level, s.route);
     const used = s.route.length / 2, left = limit - used;
     const won = pos[0] === level.goal;
     const lost = !won && left === 0;
     const live = !won && !lost;
-    const pledged = s.bid !== null;
-    return {
-      level, pos, limit, used, left, won, lost, live, pledged,
-      undoable: !pledged && !won && used > 0,
-      atRisk: live && pledged && used > 0,
-      delta: won ? reward(level, s.bid) : lost && pledged ? -1 : 0
-    };
+    return { level, pos, limit, used, left, won, lost, live, undoable: !won && used > 0 };
   }
 
-  function reward(level, bid) {
-    return bid === null ? 1 : bid === level.minimum ? 3 : 2;
-  }
-
-  // 狀態只在有效移動的那一刻結算，重繪、讀檔都不會重複計分。
   function move(s, actor, dir) {
     const v = view(s);
     if (!v.live || typeof dir !== 'string' || !line(v.level, v.pos, actor, dir).length) return s;
     const next = { ...s, selected: actor, route: s.route + actor + dir };
     const end = view(next);
-    next.score += end.delta;
     if (end.won) {
       next.best = s.best.slice();
       next.best[s.level] = Math.min(s.best[s.level] ?? Infinity, end.used);
@@ -88,11 +75,6 @@
   function select(s, actor) {
     if (!integer(actor, 0, levels[s.level].start.length - 1) || !view(s).live) return s;
     return { ...s, selected: actor };
-  }
-
-  function call(s, bid) {
-    if (s.route || !validBid(levels[s.level], bid)) return s;
-    return { ...s, bid };
   }
 
   function undo(s) {
@@ -110,11 +92,9 @@
     return integer(level, 0, levels.length - 1) && (teacher || level <= lastUnlocked(s));
   }
 
-  function restart(s, level = s.level, { confirmed = false, teacher = false } = {}) {
+  function restart(s, level = s.level, { teacher = false } = {}) {
     if (!canPlay(s, level, teacher)) return s;
-    const penalty = view(s).atRisk;
-    if (penalty && !confirmed) return s;
-    return { ...s, level, bid: null, route: '', selected: firstActor(levels[level]), score: s.score - Number(penalty) };
+    return { ...s, level, route: '', selected: firstActor(levels[level]) };
   }
 
   function restore(raw, sourceKey = key) {
@@ -122,7 +102,6 @@
     try {
       const r = JSON.parse(raw);
       if (!r || typeof r !== 'object') return clean;
-      if (Number.isSafeInteger(r.score)) clean.score = r.score;
       // 第四至六版只有第十關地圖不同，更早的版本能續玩前六關。
       const teacher = sourceKey === teacherKey;
       const sameMap = i => teacher || sourceKey === key || sourceKey === previousKey ||
@@ -134,18 +113,17 @@
       clean.level = canPlay(clean, r.level, teacher) ? r.level : lastUnlocked(clean);
       const level = levels[clean.level];
       clean.selected = firstActor(level);
-      if (clean.level !== r.level || !sameMap(r.level) || !validBid(level, r.bid)) return clean;
-      const pos = replay(level, r.route, r.bid ?? level.limit);
-      if (!pos || (sourceKey === legacyKey && r.bid === null && r.route.length === level.limit * 2 &&
+      if (clean.level !== r.level || !sameMap(r.level)) return clean;
+      const pos = replay(level, r.route);
+      if (!pos || (sourceKey === legacyKey && r.route.length === level.limit * 2 &&
           pos[0] !== level.goal)) return clean;
-      clean.bid = r.bid;
       clean.route = r.route;
       if (integer(r.selected, 0, level.start.length - 1)) clean.selected = r.selected;
       return clean;
     } catch { return clean; }
   }
 
-  const api = { levels, dirs, key, teacherKey, saveKeys, legacyKey, fresh, line, replay, view, move, select, call, undo, reward, canPlay, restart, restore };
+  const api = { levels, dirs, key, teacherKey, saveKeys, legacyKey, fresh, line, replay, view, move, select, undo, canPlay, restart, restore };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Aurora = api;
 })();

@@ -68,10 +68,10 @@ async function progression(p, url) {
   assert.equal(await p.locator('[data-level]:enabled').count(), 10);
   await p.click('[data-level="9"]');
   await p.click(mark('U'));
-  await p.click('#bid');
-  await p.click(action('commit'));
-  assert.equal(await p.innerText('#used'),'0');
-  assert.equal(await p.innerText('#limit'),'10');
+  await p.click('#counter');
+  assert.equal(await p.locator('dialog').isVisible(), false);
+  assert.equal(await p.innerText('#used'),'1');
+  assert.equal(await p.innerText('#limit'),'11');
   await p.reload();
   assert.equal(await p.innerText('#stage'), '第 10 關');
   assert.deepEqual(await state(p), student);
@@ -120,18 +120,12 @@ async function swipe(p, actor, dir, touch = false, cancel = false) {
 }
 async function normal(p) {
   await shot(p, 'first');
-  await p.click('#menu');
   await checkArt(p);
-  await p.click(action('help'));
-  const guide = await p.innerText('#content');
-  assert.match(guide, /小屋/);
-  assert.match(guide, /北極熊走 1 格/);
-  assert.doesNotMatch(guide, /兔/);
-  await p.click(action('close'));
+  assert.equal(await p.locator('#menu,#bid,#sound,#score,[data-action="help"]').count(), 0);
+  await p.click('#counter');
+  assert.equal(await p.locator('dialog').isVisible(),false);
+  assert.equal(await p.locator('#counter').evaluate(el => el.tabIndex), -1);
   assert.equal(await p.locator('#answer').isVisible(), false);
-  await p.click('#menu');
-  await p.click('#sound');
-  await p.click('#dismiss');
   await swipe(p,0,'R',false,true);
   assert.equal(await p.innerText('#used'), '0');
   await swipe(p,0,'R');
@@ -141,52 +135,30 @@ async function normal(p) {
   await p.reload();
   assert.equal((await state(p)).route, '0R');
   assert.equal(await p.innerText('#limit'), '4');
-  await p.click('#menu');
-  assert.equal(await p.getAttribute('#sound','aria-pressed'), 'true');
-  await p.click('#dismiss');
   await p.click('#undo');
   await p.click('.track[data-dir=R]');
   await wait(p);
   await p.click(mark('U'));
   await p.waitForSelector('dialog.win');
-  assert.equal((await state(p)).score,1);
+  assert.equal((await state(p)).best[0],2);
   await p.click(action('again'));
-  await p.click('#menu');
-  await p.click(action('bid'));
-  await p.click(action('plus'));
-  assert.equal(await p.innerText('#bid-value'),'3 步');
-  await p.click(action('commit'));
-  await p.click(mark('R'));
-  await wait(p);
-  await p.keyboard.press('ArrowUp');
-  await p.waitForSelector('dialog.win');
-  assert.equal((await state(p)).score,3);
-  await p.click(action('again'));
-  await p.click('#bid');
-  await p.click(action('commit'));
-  await p.click(mark('L'));
-  await wait(p);
-  assert.ok(await p.isDisabled('#undo'));
-  await p.click('#reset');
-  await p.click(action('close'));
-  await p.keyboard.press('ArrowRight');
+  for (const d of 'LRLR') {
+    await p.keyboard.press(key[d]);
+    await wait(p);
+  }
   await p.waitForSelector('dialog.loss');
-  assert.equal((await state(p)).score,2);
-  await p.reload();
-  await p.click('#menu');
-  assert.equal(await p.innerText('#score'),'2');
-  await p.click('#dismiss');
+  assert.equal(await p.innerText('#dialog-title'), '步數用完了');
+  assert.doesNotMatch(await p.innerText('#content'),/分|報步|玩法|挑戰/);
+  await p.click(action('undo'));
+  assert.equal(await p.innerText('#used'),'3');
   await p.click('#reset');
-  await p.click('#bid');
-  await p.click(action('commit'));
+  assert.equal(await p.innerText('#used'),'0');
   await p.keyboard.press('ArrowRight');
   await wait(p);
   await p.reload();
-  assert.equal(await p.innerText('#limit'),'2');
+  assert.equal(await p.innerText('#limit'),'4');
   assert.equal(await p.innerText('#used'),'1');
   await chooseLevel(p,1);
-  await p.click(action('leave'));
-  assert.equal((await state(p)).score,1);
   await advanceTo(p,3);
   for (const d of 'ULD') { await p.keyboard.press(key[d]); await wait(p); }
   assert.equal(await p.locator('dialog').isVisible(),false);
@@ -197,12 +169,11 @@ async function normal(p) {
   await p.click(animal(0));
   await p.click(mark('U'));
   await p.waitForSelector('dialog.win');
-  assert.equal((await state(p)).score,4);
 }
 async function companions(p) {
   await p.click(action('next'));
   await advanceTo(p,6);
-  assert.match(await p.innerText('#feedback'), /北極熊走 1 格/);
+  assert.equal(await p.locator('#feedback').evaluate(el=>el.classList.contains('sr')), true);
   assert.equal(await p.getAttribute(animal(1),'aria-pressed'),'true');
   assert.equal(await p.locator('.track').count(),0);
   assert.equal(await p.locator('.mark').count(),2);
@@ -268,9 +239,6 @@ async function allTen(p, boardOnly = false) {
     if (i === 0) await shot(p, 'play-' + p.viewportSize().width);
     if (i === 6) await shot(p,'practice-' + p.viewportSize().width);
     if (i === 9) await shot(p,'last-' + p.viewportSize().width);
-    await p.click('#bid');
-    assert.equal(await p.innerText('#bid-value'),l.minimum + ' 步');
-    await p.click(action('commit'));
     for (const [j,[a,d]] of l.answer.match(/../g).entries()) {
       const how = boardOnly ? 2 : j % 3;
       if (how === 0) await swipe(p,a,d);
@@ -287,9 +255,16 @@ async function allTen(p, boardOnly = false) {
     await p.waitForSelector('dialog.win');
     assert.equal(await p.innerText('#dialog-title'),'成功送達禮物!');
     assert.equal(await p.locator('.result-art use[href="#i-gift"]').count(),1);
-    assert.equal((await state(p)).score, (i+1)*3);
-    assert.equal((await state(p)).best[i], l.minimum);
-    if (i !== 9) await p.click(action('next'));
+    assert.doesNotMatch(await p.innerText('#content'),/分|報步|玩法|挑戰/);
+    const saved = await state(p);
+    assert.ok(!('score' in saved) && !('bid' in saved));
+    assert.equal(saved.best[i], l.minimum);
+    if (i === 0) {
+      await p.click('#dismiss');
+      await p.reload();
+      assert.equal(await p.innerText('#after'), '下一關');
+      await p.click('#after');
+    } else if (i !== 9) await p.click(action('next'));
   }
   assert.equal(await p.innerText('dialog.win .finished'),'十關都過了！');
   await p.click(action('levels'));
@@ -298,18 +273,17 @@ async function allTen(p, boardOnly = false) {
   await chooseLevel(p,9);
   await p.reload();
   assert.equal(await p.innerText('#stage'),'第 10 關');
-  await p.click('#menu');
-  assert.equal(await p.innerText('#score'),'30');
   assert.equal((await state(p)).best.length,10);
 }
 async function layout(p) {
   const problems = await p.evaluate(() => {
-    const els = [...document.querySelectorAll('header button, #board')];
+    const els = [...document.querySelectorAll('header button:not([hidden]), #counter:not([hidden]), #board')];
     const bad = [];
     if (document.documentElement.scrollWidth > innerWidth) bad.push('overflow');
     if (document.querySelector('#answer').hidden && document.documentElement.scrollHeight > innerHeight + 1) bad.push('scroll');
     if (document.getAnimations().length) bad.push('idle animation');
-    if (document.querySelectorAll('header button').length !== 5) bad.push('toolbar controls');
+    const buttons = [...document.querySelectorAll('header button:not([hidden])')];
+    if (buttons.map(b => b.id).join() !== 'levels,undo,reset') bad.push('toolbar controls');
     const pieces = [...document.querySelectorAll('.actor, .mark')];
     for (const piece of pieces) {
       const r = piece.getBoundingClientRect();
@@ -431,7 +405,7 @@ async function mobile(p) {
     await offline.click(mark('U'));
     await offline.waitForSelector('dialog.win');
     assert.deepEqual(errors,[]);
-    console.log('通過逐關解鎖、回玩、十關、報步與計分、讀檔、觸控、鍵盤、窄螢幕、老師版獨立進度與單檔離線遊玩。');
+    console.log('通過極簡介面、逐關解鎖、回玩、十關、讀檔、觸控、鍵盤、窄螢幕、老師版獨立進度與單檔離線遊玩。');
   } finally {
     await browser?.close();
     local.close();

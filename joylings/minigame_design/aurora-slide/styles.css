@@ -71,7 +71,7 @@ header {
   flex: 0 0 var(--bar);
   margin-bottom: var(--gap);
 }
-header button, .tools { font-size: clamp(20px,3.15vmin,42px); font-weight: 900; height: 100% }
+header button, .tools, #counter { font-size: clamp(20px,3.15vmin,42px); font-weight: 900; height: 100% }
 header svg { width: 1.13em; height: 1.13em }
 header > button, .tools {
   border: var(--edge) solid var(--ink);
@@ -84,10 +84,13 @@ header > button, .tools {
   box-shadow: 0 .12em 0 var(--ink), inset 0 -.12em 0 #8f2625, inset 0 .09em 0 #f07850;
 }
 #levels svg { width: .93em; transform: rotate(-3deg) }
-#bid { padding: 0 .83em; gap: .39em; color: var(--ink); border-radius: 2em }
-#bid svg { height: 1.4em; width: 1.4em }
-#bid.pledged svg, #bid.low #counter, #bid.pledged #counter { color: var(--red) }
-#bid:disabled { opacity: 1 }
+#counter, #after { padding-inline: .83em; border-radius: 2em; white-space: nowrap }
+#counter {
+  display: flex; align-items: center; justify-content: center; gap: .39em;
+  height: 88%; background: var(--paper); border: var(--edge) solid var(--ink);
+}
+#counter svg { height: 1.4em; width: 1.4em }
+#counter.low { color: var(--red) }
 #used { font-weight: 950 }
 .slash { margin: 0 .22em; font-weight: 650; color: #63838b }
 .tools { display: flex; justify-self: end; align-items: center }
@@ -222,16 +225,6 @@ dialog.levels { width: min(94vw,73vmin,680px); min-width: min(94vw,365px) }
 .list button:disabled { opacity: 1; color: #657382; background: #e8e9e5; border-color: #a3adb1; box-shadow: none }
 .list button svg { position: absolute; right: 5%; top: 5%; width: .59em; height: .59em }
 #content .list button[aria-current=true] { background: var(--ink) }
-#content .stats { display: flex; justify-content: center; gap: 1em; color: #406859 }
-.stepper { display: flex; align-items: center; justify-content: space-evenly; gap: 10px }
-.stepper output { font-size: 32px; font-weight: 900 }
-.stepper button { width: 54px; padding: 0 }
-.earn { display: flex; gap: 16px; justify-content: center }
-.earn b, .win b { color: #08735d }
-.earn em, .loss b { color: #b93631; font-style: normal }
-.guide { display: grid; gap: 12px; text-align: left }
-.guide p { display: flex; gap: 12px; align-items: center }
-.guide svg { width: 56px; height: 50px }
 .result-art { display: flex; justify-content: center; align-items: flex-end }
 .result-art svg { width: 32%; height: 96px }
 .result-art svg:nth-child(2) { width: 18%; height: 66px; margin-inline: 2% }
@@ -243,8 +236,6 @@ dialog.levels { width: min(94vw,73vmin,680px); min-width: min(94vw,365px) }
     to { transform: translate(0, 0) }
   }
 }
-.summary { display: flex; justify-content: center; align-items: center; gap: 6px }
-.points, .summary b { font-size: 24px; font-weight: 900 }
 #answer, #storage-note { padding: 18px; max-width: 1100px; margin: var(--pad) auto 0; background: var(--paper); border: 3px solid var(--ink); border-radius: 20px }
 #answer h2 { font-size: clamp(20px,3vw,26px) }
 #answer ol { display: flex; list-style: none; margin: 8px 0; padding: 0; flex-wrap: wrap; gap: 8px }
@@ -257,30 +248,22 @@ dialog.levels { width: min(94vw,73vmin,680px); min-width: min(94vw,365px) }
 @media (max-width: 560px), (max-height: 475px) {
   :root { --pad: 12px; --snow: 4px }
   header { grid-template-columns: auto 1fr auto }
-  header button { font-size: 18px }
-  .tools { gap: 0 }
-  #bid, #levels { padding: 0 .32em; gap: .2em }
-  #bid { justify-self: center }
+  header button, #counter { font-size: 18px }
+  #counter, #after, #levels { padding-inline: .45em; gap: .2em }
+  #counter, #after { justify-self: center }
   .slash { margin: 0 .12em }
   #dismiss { top: 6px; right: 6px }
   .list button { border-radius: 12px }
   #content h2 { font-size: 24px; padding-inline: 22px }
   #answer li { gap: 3px; padding: 3px 6px }
 }
-@media (max-width: 416px), (max-height: 355px) {
-  #bid svg, #levels svg { display: none }
-  .tools button { min-width: 45px }
-  #bid, #levels { padding-inline: .24em }
+@media (max-width: 360px), (max-height: 355px) {
+  #counter svg, #levels svg { display: none }
+  #counter, #after, #levels { padding-inline: .27em }
 }
-@media (max-width: 342px) {
-  header { display: flex; justify-content: space-between; margin-inline: -5px }
-  .tools button { min-width: 42px }
-  #bid, #levels { padding-inline: .14em }
-}
-@media (max-width: 314px) {
-  header { display: grid }
+@media (max-width: 310px) {
   header { grid-template-columns: 1fr 1fr }
-  .tools { grid-column: 1/-1; justify-content: center }
+  .tools { grid-column: 1/-1; justify-self: center }
   .game { --bar: 96px }
 }
 @media (max-height: 440px) {

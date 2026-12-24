@@ -19,15 +19,14 @@
         <button id="levels" title="選關" aria-haspopup="dialog">
           <svg aria-hidden="true"><use href="#i-grid"/></svg><span id="stage">第 1 關</span>
         </button>
-        <button id="bid" aria-haspopup="dialog">
+        <div id="counter" role="group">
           <svg aria-hidden="true"><use href="#i-gift"/></svg>
-          <span id="counter"><b id="used">0</b><span class="slash">/</span><span id="limit">4</span> 步</span>
-          <span id="after" hidden></span>
-        </button>
+          <span><b id="used">0</b><span class="slash">/</span><span id="limit">4</span> 步</span>
+        </div>
+        <button id="after" hidden>下一關</button>
         <div class="tools">
           <button id="undo" title="退一步" aria-label="退一步"><svg aria-hidden="true"><use href="#i-undo"/></svg></button>
           <button id="reset" title="重來" aria-label="重來"><svg aria-hidden="true"><use href="#i-reset"/></svg></button>
-          <button id="menu" title="選單" aria-label="選單" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
         </div>
       </header>
       <div id="board" role="group" aria-label="雪橇棋盤">
