@@ -65,6 +65,60 @@ function play(state, path) {
   return state;
 }
 
+function startAt(level) {
+  const best = maps.map((l, i) => i < level ? l.minimum : null);
+  return game.restart({ ...game.fresh(), best }, level);
+}
+
+test('一般版循序過關，重玩和讀檔不會多解鎖或失去關卡', () => {
+  let s = game.fresh();
+  for (let i = 0; i < maps.length; i++) {
+    for (let j = 0; j < maps.length; j++) {
+      assert.equal(game.canPlay(s, j), j <= i);
+      if (j > i) assert.equal(game.restart(s, j), s);
+    }
+    s = play(game.restart(s, i), maps[i].answer);
+    assert.equal(game.view(s).won, true);
+    s = game.restore(JSON.stringify(game.restart(s, 0)));
+    assert.equal(s.level, 0);
+  }
+  for (let i = 0; i < maps.length; i++) assert.equal(game.restart(s, i).level, i);
+});
+
+test('一般版報步失敗不開新關，成功後回玩第一關仍只能開到第二關', () => {
+  const failed = play(game.call(game.fresh(), 2), '0R0L');
+  assert.equal(game.canPlay(failed, 1), false);
+  const won = play(game.call(game.restart(failed), 3), '0R0U');
+  const again = play(game.restart(won), '0R0U');
+  assert.equal(game.canPlay(again, 1), true);
+  assert.equal(game.canPlay(again, 2), false);
+});
+
+test('舊存檔若曾跳關，從第一個未過關的起點續玩，保留原有紀錄', () => {
+  const skipped = { ...startAt(1), level: 9, route: '1U', selected: 1, bid: 10, score: 20, teacher: true };
+  skipped.best[9] = 10;
+  for (const source of [game.key, 'aurora-slide-v7']) {
+    const s = game.restore(JSON.stringify(skipped), source);
+    assert.deepEqual(s, { ...startAt(1), score: 20, best: skipped.best });
+    assert.equal(game.canPlay(s, 9), false);
+    const playing = play(startAt(9), '1U');
+    assert.deepEqual(game.restore(JSON.stringify(playing), source), playing);
+  }
+});
+
+test('解答版能直接選十關，存檔中的欄位不能開啟解答模式', () => {
+  const s = game.fresh();
+  assert.ok(!game.saveKeys.includes(game.teacherKey));
+  for (const i of [-1, 10, 1.5]) assert.equal(game.canPlay(s, i, true), false);
+  for (let i = 0; i < maps.length; i++) {
+    const jump = game.restart(s, i, { teacher: true });
+    assert.equal(jump.level, i);
+    const raw = JSON.stringify({ ...jump, teacher:true });
+    assert.deepEqual(game.restore(raw, game.teacherKey), jump);
+    assert.equal(game.restore(raw).level, 0);
+  }
+});
+
 test('北極熊從三步開始練習，第九關加入企鵝，第十關最少十步', () => {
   assert.deepEqual(maps.map(l => l.minimum), [2,3,4,5,6,7,3,4,4,10]);
   assert.deepEqual(maps.map(l => l.limit), [4,5,6,7,8,8,5,6,6,11]);
@@ -91,7 +145,7 @@ maps.forEach((m, i) => {
       assert.equal(game.replay(game.levels[i], path)[0], game.levels[i].goal);
     }
     for (let k = 1; k < game.levels[i].start.length; k++) assert.equal(solve(m, k), null);
-    const initial = game.restart(game.fresh(), i);
+    const initial = startAt(i);
     if (i >= 6) assert.equal(initial.selected, Number(m.answer[0]));
     const done = play(game.call(initial, m.minimum), m.answer);
     assert.equal(game.view(done).won, true);
@@ -105,7 +159,7 @@ maps.forEach((m, i) => {
 });
 
 test('遇障礙停在前一格，滑過小屋不算送到，同伴停在小屋也不算', () => {
-  const start = game.restart(game.fresh(), 3);
+  const start = startAt(3);
   const s = play(start, '0U0L0D');
   const v = game.view(s);
   assert.equal(v.pos[0], 24);
@@ -124,7 +178,7 @@ test('遇障礙停在前一格，滑過小屋不算送到，同伴停在小屋�
 });
 
 test('第七關有兩個起步方向，自己決定北極熊走多遠再換雪橇', () => {
-  const start = game.restart(game.fresh(), 6);
+  const start = startAt(6);
   const l = game.levels[6];
   assert.equal(start.selected, 1);
   assert.deepEqual(Object.keys(game.dirs).filter(d => game.line(l, l.start, 1, d).length), ['D','L']);
@@ -143,7 +197,7 @@ test('第七關有兩個起步方向，自己決定北極熊走多遠再換雪�
 });
 
 test('第八關要在空地讓北極熊和雪橇各轉一次彎，北極熊不越界、不穿過角色', () => {
-  const start = game.restart(game.fresh(), 7);
+  const start = startAt(7);
   const l = game.levels[7];
   assert.deepEqual(game.line(l, l.start, 1, 'D'), [18]);
   const walk = play(start, '1D');
@@ -161,7 +215,7 @@ test('第八關要在空地讓北極熊和雪橇各轉一次彎，北極熊不�
 test('後四關都能用完一般上限通關，第九關可以讓任一位同伴先出發', () => {
   const paths = ['1L1R1D1D0R', '1U1D1D1R0R0D', '2R2L1D0R2R0U', '1U0R1R0R0D0L2U0R0D2L0U'];
   paths.forEach((path,i) => {
-    const done = game.view(play(game.restart(game.fresh(), i+6), path));
+    const done = game.view(play(startAt(i+6), path));
     assert.equal(done.won, true);
     assert.equal(done.left, 0);
   });
@@ -169,13 +223,13 @@ test('後四關都能用完一般上限通關，第九關可以讓任一位同�
   const answers = [level.answer, ...level.otherAnswers];
   assert.deepEqual(new Set(answers.map(path => path[0])), new Set(['1','2']));
   for (const path of answers) {
-    const done = play(game.call(game.restart(game.fresh(), 8), level.minimum), path);
+    const done = play(game.call(startAt(8), level.minimum), path);
     assert.equal(done.score, 3);
   }
 });
 
 test('第十關十步最短解，雪橇滑過小屋後還得讓北極熊換位', () => {
-  const start = game.restart(game.fresh(), 9);
+  const start = startAt(9);
   const l = game.levels[9];
   assert.equal(game.call(start, 9), start);
   assert.equal(game.call(start, 12), start);
@@ -197,17 +251,17 @@ test('舊版保留總分與仍適用的進度，改版關卡開新局，不因�
   assert.equal(fromOld({ bid: 5 }).bid, null);
   assert.equal(fromOld({ route: '0R0L0R0U' }).route, '0R0L0R0U');
   const moved = fromOld({ level: 9, selected: 2, bid: 10, route: '1U' });
-  assert.equal(moved.level, 9);
+  assert.equal(moved.level, 2);
   assert.equal(moved.score, 16);
   assert.equal(moved.bid, null);
   assert.equal(moved.route, '');
-  assert.equal(moved.selected, 1);
+  assert.equal(moved.selected, 0);
 });
 
 test('第二版的進度能續玩前六關，第七關起換圖不扣分也不沿用舊路線', () => {
   const old = { ...game.fresh(), score: 9, level: 6, bid: 8, selected: 2, route: '1L', best: [2,3,4,5,6,7,8,8,9,10] };
   const load = patch => game.restore(JSON.stringify({ ...old, ...patch }), 'aurora-slide-v2');
-  assert.deepEqual(load({}), { ...game.restart(game.fresh(), 6), score: 9, best: [2,3,4,5,6,7,null,null,null,null] });
+  assert.deepEqual(load({}), { ...startAt(6), score: 9, best: [2,3,4,5,6,7,null,null,null,null] });
   assert.equal(load({ level: 9, selected: 3, route: '3L' }).route, '');
   const early = load({ level: 0, route: '0R0L0R0L', bid: null, selected: 0 });
   assert.equal(game.view(early).undoable, true);
@@ -261,8 +315,9 @@ test('報步可提早到，超過報步數只扣一次，中途離開需確認',
   assert.equal(play(bid, '0R0U').score, 2);
   const mid = play(bid, '0R');
   assert.equal(game.undo(mid), mid);
-  assert.equal(game.restart(mid, 1), mid);
-  assert.equal(game.restart(mid, 1, true).score, -1);
+  assert.equal(game.restart(mid), mid);
+  assert.equal(game.restart(mid, 0, { confirmed:true }).score, -1);
+  assert.equal(game.restart(mid, 1, { confirmed:true }), mid);
   const lost = play(mid, '0L0R');
   assert.equal(game.view(lost).lost, true);
   assert.equal(lost.score, -1);

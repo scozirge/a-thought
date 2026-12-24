@@ -15,12 +15,13 @@
   const board = $('board'), dialog = $('dialog'), content = $('content');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const teacher = new URLSearchParams(location.search).get('tip') === 'true';
+  const progressKey = teacher ? G.teacherKey : G.key;
   const audioKey = G.legacyKey + '-audio';
   let s = G.fresh(), sound = false, audio;
   let shown = -1, gesture = null, motion = null, noticeTimer;
   let bid, destination, cast;
   try {
-    for (const key of G.saveKeys) {
+    for (const key of teacher ? [G.teacherKey] : G.saveKeys) {
       const saved = localStorage.getItem(key);
       if (saved === null) continue;
       s = G.restore(saved, key);
@@ -30,7 +31,7 @@
   } catch { $('storage-note').hidden = false; }
 
   function save() {
-    try { localStorage.setItem(G.key, JSON.stringify(s)); }
+    try { localStorage.setItem(progressKey, JSON.stringify(s)); }
     catch { $('storage-note').hidden = false; }
   }
   function soundButton() {
@@ -235,7 +236,7 @@
     say('剩下 ' + G.view(s).left + ' 步');
   }
   function change(level, confirmed = false) {
-    if (motion) return;
+    if (motion || !G.canPlay(s, level, teacher)) return;
     if (!confirmed && G.view(s).atRisk) {
       destination = level;
       modal('leave', '放棄這次挑戰？', '<p>離開會扣 1 分。</p>' +
@@ -243,7 +244,7 @@
       return;
     }
     close();
-    replace(G.restart(s, level, confirmed));
+    replace(G.restart(s, level, { confirmed, teacher }));
     announceSelection('第 ' + (level+1) + ' 關');
   }
 
@@ -264,6 +265,10 @@
   function levelList() {
     if (motion) return;
     const tiles = G.levels.map((l, i) => {
+      if (!G.canPlay(s, i, teacher)) {
+        return '<button data-level="' + i + '" disabled aria-label="第 ' + (i+1) +
+          ' 關，尚未解鎖" title="先通過第 ' + i + ' 關">' + (i+1) + icon('lock') + '</button>';
+      }
       const best = s.best[i];
       const mark = best === l.minimum ? icon('star') : best ? icon('check') : '';
       const record = best ? '最佳 ' + best + ' 步' : '未完成';
@@ -374,7 +379,7 @@
       case 'unbid': close(); replace(G.call(s, null)); break;
       case 'commit':
         close();
-        replace(G.call(G.restart(s), bid));
+        replace(G.call(G.restart(s, s.level, { teacher }), bid));
         say('挑戰 ' + bid + ' 步');
         break;
     }

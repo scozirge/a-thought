@@ -6,15 +6,15 @@ const { inlineStyle } = require('../tools.cjs');
 const base = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(base, file), 'utf8');
 
-// 試玩視窗從第九關開始，進度只存在這個視窗。
+// 造型展示使用獨立的老師版，從能看見所有角色的第九關開始。
 function board() {
   const app = read('app.js');
   const scripts = [
     read('levels.js'), read('game.js'),
-    'let progress = JSON.stringify(Aurora.restart(Aurora.fresh(), 8));',
-    '((localStorage) => {', app,
-    '})({ getItem(k) { return k === Aurora.key ? progress : null; },',
-    '     setItem(k,v) { if (k === Aurora.key) progress = v; } });'
+    'let progress = JSON.stringify(Aurora.restart(Aurora.fresh(), 8, { teacher:true }));',
+    '((localStorage, location) => {', app,
+    '})({ getItem(k) { return k === Aurora.teacherKey ? progress : null; },',
+    '     setItem(k,v) { if (k === Aurora.teacherKey) progress = v; } }, { search:"?tip=true" });'
   ].join('\n');
   return read('index.html')
     .replace('<link rel="stylesheet" href="styles.css">', () => '<style>' + inlineStyle() + '</style>')

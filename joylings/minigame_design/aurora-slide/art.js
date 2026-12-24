@@ -11,6 +11,7 @@
     close: '<path d="m5 5 14 14M19 5 5 19"/>',
     go: '<path d="M3 12q7-.5 17 0M13 4.5l7.5 7.5-7.5 7.5" stroke-width="3.1"/>',
     check: '<path d="m3 12 6 6L21 5"/>',
+    lock: '<path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M12 15v2"/>',
     minus: '<path d="M4 12h16"/>',
     plus: '<path d="M4 12h16M12 4v16"/>'
   };

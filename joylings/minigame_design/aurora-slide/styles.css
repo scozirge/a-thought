@@ -219,6 +219,7 @@ dialog.levels { width: min(94vw,73vmin,680px); min-width: min(94vw,365px) }
   padding: 0; min-height: clamp(50px,9vmin,102px); min-width: 0;
 }
 .list button.done:not([aria-current=true]) { background: #cce9d4 }
+.list button:disabled { opacity: 1; color: #657382; background: #e8e9e5; border-color: #a3adb1; box-shadow: none }
 .list button svg { position: absolute; right: 5%; top: 5%; width: .59em; height: .59em }
 #content .list button[aria-current=true] { background: var(--ink) }
 #content .stats { display: flex; justify-content: center; gap: 1em; color: #406859 }

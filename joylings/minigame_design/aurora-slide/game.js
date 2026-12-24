@@ -8,9 +8,10 @@
     const start = roles.map(role => cells.indexOf(role));
     return { ...rest, size: grid.length, cells, roles, start, goal: cells.indexOf('*') };
   });
-  const key = 'aurora-slide-v7', legacyKey = 'aurora-slide-v1';
+  const key = 'aurora-slide-v8', teacherKey = key + '-teacher', legacyKey = 'aurora-slide-v1';
+  const previousKey = 'aurora-slide-v7';
   const sameFirstNine = ['aurora-slide-v6', 'aurora-slide-v5', 'aurora-slide-v4'];
-  const saveKeys = [key, ...sameFirstNine, 'aurora-slide-v3', 'aurora-slide-v2', legacyKey];
+  const saveKeys = [key, previousKey, ...sameFirstNine, 'aurora-slide-v3', 'aurora-slide-v2', legacyKey];
   const firstActor = l => l.roles.indexOf(l.firstRole ?? 'F');
   const fresh = () => ({
     level: 0, route: '', selected: 0, bid: null, best: levels.map(() => null), score: 0
@@ -99,8 +100,18 @@
     return { ...s, selected: Number(s.route.at(-2)), route: s.route.slice(0, -2) };
   }
 
-  function restart(s, level = s.level, confirmed = false) {
-    if (!integer(level, 0, levels.length - 1)) return s;
+  // 以第一個沒有通關紀錄的關卡為界。回玩前面的關卡不會讓進度倒退。
+  function lastUnlocked(s) {
+    const first = s.best.indexOf(null);
+    return first < 0 ? levels.length - 1 : first;
+  }
+
+  function canPlay(s, level, teacher = false) {
+    return integer(level, 0, levels.length - 1) && (teacher || level <= lastUnlocked(s));
+  }
+
+  function restart(s, level = s.level, { confirmed = false, teacher = false } = {}) {
+    if (!canPlay(s, level, teacher)) return s;
     const penalty = view(s).atRisk;
     if (penalty && !confirmed) return s;
     return { ...s, level, bid: null, route: '', selected: firstActor(levels[level]), score: s.score - Number(penalty) };
@@ -113,14 +124,17 @@
       if (!r || typeof r !== 'object') return clean;
       if (Number.isSafeInteger(r.score)) clean.score = r.score;
       // 第四至六版只有第十關地圖不同，更早的版本能續玩前六關。
-      const sameMap = i => sourceKey === key || i < (sameFirstNine.includes(sourceKey) ? 9 : 6);
+      const teacher = sourceKey === teacherKey;
+      const sameMap = i => teacher || sourceKey === key || sourceKey === previousKey ||
+        i < (sameFirstNine.includes(sourceKey) ? 9 : 6);
       clean.best = levels.map((l, i) =>
         sameMap(i) && integer(r.best?.[i], l.minimum, l.limit) ? r.best[i] : null);
       if (!integer(r.level, 0, levels.length - 1)) return clean;
-      const level = levels[r.level];
-      clean.level = r.level;
+      // 舊版可跳關。保留原有成績，但不把越過未完成關卡的棋局帶回一般版。
+      clean.level = canPlay(clean, r.level, teacher) ? r.level : lastUnlocked(clean);
+      const level = levels[clean.level];
       clean.selected = firstActor(level);
-      if (!sameMap(r.level) || !validBid(level, r.bid)) return clean;
+      if (clean.level !== r.level || !sameMap(r.level) || !validBid(level, r.bid)) return clean;
       const pos = replay(level, r.route, r.bid ?? level.limit);
       if (!pos || (sourceKey === legacyKey && r.bid === null && r.route.length === level.limit * 2 &&
           pos[0] !== level.goal)) return clean;
@@ -131,7 +145,7 @@
     } catch { return clean; }
   }
 
-  const api = { levels, dirs, key, saveKeys, legacyKey, fresh, line, replay, view, move, select, call, undo, reward, restart, restore };
+  const api = { levels, dirs, key, teacherKey, saveKeys, legacyKey, fresh, line, replay, view, move, select, call, undo, reward, canPlay, restart, restore };
   if (typeof module !== 'undefined') module.exports = api;
   else window.Aurora = api;
 })();
