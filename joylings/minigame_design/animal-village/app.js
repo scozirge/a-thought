@@ -6,7 +6,8 @@
   const total = levels.length;
   const teacher = document.body.hasAttribute('data-teacher') ||
     new URLSearchParams(location.search).get('tip')==='true';
-  const key = 'animal-village-v1' + (teacher ? '-teacher' : '');
+  const suffix = teacher ? '-teacher' : '';
+  const key = 'animal-village-v3' + suffix;
   const paths = {
     undo:'M9 4 3 10l6 6M4 10h10a6 6 0 0 1 0 12h-3',
     reset:'M4 10a8.5 8.5 0 1 1 .8 6.2M4 4v6h6',
@@ -23,8 +24,39 @@
 
   const popup = $('popup'), play = $('play');
   let game, noticeTimer, winTimer, finished = false;
+  // 舊 5、6 保留通關資格，換題後從空地開始。舊 7 退場，舊 8～10 的棋局跟著題目移動。
+  function migrateV1(old) {
+    if(!old) return null;
+    const previous=[1,2,3,4,5,6,8,9,10];
+    const done=previous.map(n=>old.done?.[n-1] === true);
+    const layouts={free:old.layouts?.free};
+    previous.forEach((n,i)=>{
+      if(n!==5 && n!==6) layouts[i+1]=old.layouts?.[n];
+    });
+    let current=old.current;
+    const readyForFinal=current===10 && done[8] && !layouts[9];
+    if(!readyForFinal && [8,9,10].includes(current)) current--;
+    return {current,done,layouts};
+  }
+  function loadProgress() {
+    const raw=localStorage.getItem(key);
+    if(raw!==null) return JSON.parse(raw);
+    const v2=JSON.parse(localStorage.getItem('animal-village-v2'+suffix));
+    const old=v2 ?? migrateV1(JSON.parse(localStorage.getItem('animal-village-v1'+suffix)));
+    if(!old) return null;
+    // 第十關換題。保留前九關和自由蓋作品，讓無尾熊搬進空地。
+    const layouts={...old.layouts};
+    delete layouts[total];
+    if(layouts.free && typeof layouts.free==='object') {
+      const used=new Set(Object.values(layouts.free));
+      const {n}=levels[total-1];
+      const open=Array.from({length:n*n},(_,i)=>i).find(i=>!used.has(i));
+      layouts.free={...layouts.free,koala:open};
+    }
+    return {current:old.current,done:levels.slice(0,-1).map((_,i)=>old.done?.[i]),layouts};
+  }
   let stored;
-  try { stored = JSON.parse(localStorage.getItem(key)); }
+  try { stored=loadProgress(); }
   catch { stored = null; }
   const done = levels.map((_,i)=>stored?.done?.[i] === true);
   const layouts = {};

@@ -113,12 +113,14 @@
   @keyframes vg-nod { 55% { transform:translateY(-6%) } }
 }
 
-.vg-view:is([data-count="6"],[data-count="7"]) .vg-row {padding-block:1px}
-.vg-view:is([data-count="6"],[data-count="7"]) .vg-bubble {height:94%}
+.vg-view:is([data-count="6"],[data-count="7"],[data-count="8"]) .vg-row {padding-block:1px}
+.vg-view:is([data-count="6"],[data-count="7"],[data-count="8"]) .vg-bubble {height:94%}
 @media(min-width:681px){
   .vg-view[data-count="7"] .vg-right {gap:clamp(5px,1vmin,12px)}
   .vg-view[data-count="7"] .vg-rows {gap:clamp(5px,1vmin,12px)}
+  .vg-view[data-count="8"] .vg-right {padding-block:clamp(5px,1.1vmin,12px);gap:5px}
+  .vg-view[data-count="8"] .vg-rows {gap:clamp(4px,.85vmin,10px)}
 }
 @media(max-width:680px){
-  .vg-view[data-count="7"] .vg-rows {grid-auto-rows:clamp(50px,13vw,66px)}
+  .vg-view:is([data-count="7"],[data-count="8"]) .vg-rows {grid-auto-rows:clamp(50px,13vw,66px)}
 }

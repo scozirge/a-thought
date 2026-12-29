@@ -89,9 +89,19 @@
     <path d="M39 64q11-15 22 0-11 19-22 0Z" fill="#ff8f32" stroke-width="2.6"/>
     <path d="M40 64q10 4 20 0" fill="none" stroke-width="1.8"/>
     <path fill="#ffca2e" d="M16 65q-5-9-11 0-3 12 12 15l-4-6 5 1m66-10q5-9 11 0 3 12-12 15l4-6-5 1" stroke-width="2.8"/>`);
-  const art = {rabbit,bear,frog,cat,fox,panda,chick,cottage,tree,pond,carrot,flower};
-  const names = { rabbit:'小兔', bear:'小熊', frog:'青蛙', cat:'小貓', fox:'狐狸', panda:'熊貓', chick:'小雞', tree:'蘋果樹', pond:'池塘', carrot:'胡蘿蔔', flower:'花朵' };
-  const roofs = { rabbit:['#df5369','#ff9f9f'], bear:['#2b938d','#8cdeba'], frog:['#4190c7','#a1dbe2'], cat:['#f2ac39','#ffe28f'], fox:['#ac75c7','#f2abee'], panda:['#68ad49','#b2db6a'], chick:['#e85b2c','#ffaf59'] };
+  const koala = svg(`
+    <g fill="#9eb6c9"><circle cx="20" cy="38" r="18"/><circle cx="80" cy="38" r="18"/></g>
+    <g fill="#ffb5b1" stroke-width="2.2"><circle cx="20" cy="39" r="11"/><circle cx="80" cy="39" r="11"/></g>
+    <path fill="#b8cfdb" d="M13 65Q15 32 40 26L36 19Q44 18 48 22L50 13Q60 16 60 26 82 29 87 64C93 99 7 99 13 65Z"/>
+    <path fill="#849eb9" stroke="none" d="M15 68Q30 88 85 68C80 94 19 95 15 68Z"/>
+    <ellipse cx="50" cy="69" rx="16" ry="14" fill="#fff7e0" stroke="none"/>
+    ${eye(30,54)}${eye(70,54)}${cheeks(66,25)}
+    <path fill="#344156" d="M42 58Q44 45 50 46 59 46 58 64Q57 70 50 70 40 69 42 58Z" stroke-width="2.6"/>
+    <path stroke="#94aabd" stroke-width="3" fill="none" d="m46 56 2-4"/>
+    <path d="M44 73q6 7 12 0" stroke-width="2.4" fill="none"/>`);
+  const art = {rabbit,bear,frog,cat,fox,panda,chick,koala,cottage,tree,pond,carrot,flower};
+  const names = { rabbit:'小兔', bear:'小熊', frog:'青蛙', cat:'小貓', fox:'狐狸', panda:'熊貓', chick:'小雞', koala:'無尾熊', tree:'蘋果樹', pond:'池塘', carrot:'胡蘿蔔', flower:'花朵' };
+  const roofs = { rabbit:['#df5369','#ff9f9f'], bear:['#2b938d','#8cdeba'], frog:['#4190c7','#a1dbe2'], cat:['#f2ac39','#ffe28f'], fox:['#ac75c7','#f2abee'], panda:['#68ad49','#b2db6a'], chick:['#e85b2c','#ffaf59'], koala:['#5654ac','#9ea6fc'] };
   const heart = svg('<path d="M50 87C25 69 4 49 8 30c5-22 32-21 42-1C64 7 89 9 92 31 96 50 74 70 50 87Z" fill="currentColor" stroke-width="6"/><path d="M20 36q1-10 11-11" stroke="white" stroke-width="6" fill="none"/>');
   const sprig = svg('<g fill="none" stroke-width="2.3"><path stroke="#78af56" d="m10 77 4 4 1-7m59-55 5 4 2-7m-56 8 3 4 2-6"/><path stroke="#fcff98" d="m81 68 1 1m4-6v1"/><path stroke="#62995d" d="m79 74 5 5 3-8"/></g>');
   const flowers = svg('<path d="M11 67q3-32 45-16T91 70l-17 8-56 3Z" stroke="none" fill="#8ec560"/><path d="m18 67 6 8 2-13m55-6 5 5 4-9" fill="none" stroke="#639747"/><g stroke="none" fill="#fffde6"><circle cx="15" cy="61" r="4"/><circle cx="82" cy="51" r="4"/><circle cx="76" cy="56" r="3"/></g>');

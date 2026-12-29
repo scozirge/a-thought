@@ -37,15 +37,16 @@ function solutions({n, land, wish}) {
   return answers;
 }
 
-const expected = [4,3,6,4,3,2,2,1,1,1];
-const residents = ['rabbit','bear','frog','cat','fox','panda','chick'];
+const expected = [4,3,6,4,2,1,1,1,1,1];
+const sizes = [3,3,4,4,5,6,6,7,7,8];
+const residents = ['rabbit','bear','frog','cat','fox','panda','chick','koala'];
 const scenery = ['carrot','tree','pond','flower'];
 assert.equal(levels.length, 10);
 for (const [i, level] of levels.entries()) {
   const {n, land, wish, eg} = level;
   const label = `第 ${i+1} 關`;
   assert.equal(n, i < 2 ? 3 : i < 6 ? 4 : 5, label);
-  assert.deepEqual(Object.keys(wish), residents.slice(0, 3 + Math.floor(i/2)), label);
+  assert.deepEqual(Object.keys(wish), residents.slice(0, sizes[i]), label);
   assert.ok(Object.keys(land).every(id=>scenery.includes(id)), label);
   const places = Object.values(land);
   assert.equal(new Set(places).size, places.length, label);
@@ -64,3 +65,15 @@ for (const [i, level] of levels.entries()) {
   assert.ok(answers.some(row=>row.length === eg.length && row.every((p,k)=>p === eg[k])), label+' 的老師解答');
   console.log(`${label}　${n} × ${n}　${eg.length} 隻動物　${answers.length} 種解，老師解答通過`);
 }
+
+// 取消一戶的願望，扣掉全員滿意的解，剩下的每種擺法都剛好只差一顆愛心。
+function oneHeartShort(level) {
+  const complete=solutions(level).length;
+  return Object.keys(level.wish).reduce((sum,id)=>{
+    const wish={...level.wish,[id]:[]};
+    return sum+solutions({...level,wish}).length-complete;
+  },0);
+}
+const almost = levels.slice(8).map(oneHeartShort);
+assert.deepEqual(almost, [62,751]);
+console.log('全員入住後只差一顆愛心的擺法，第 9 關有 '+almost[0]+' 種，第 10 關有 '+almost[1]+' 種。');

@@ -549,7 +549,7 @@ export default function ClassroomHome() {
               <ArrowUpRight size={22} aria-hidden="true" />
             </a>
             <div className="activity-content">
-              <p className="catalog-question-context">上下左右才算鄰居。哪一格能同時滿足兩個願望？一人看願望找位置，一人點動物、點草地蓋家，過關後換手。第 10 關過關後就能「自由蓋」！</p>
+              <p className="catalog-question-context">只有上下左右才算鄰居。一人看願望找位置，一人點動物、點草地蓋家，過關後換手。第 10 關無尾熊也來了！八隻動物怎麼住，愛心才會全亮？過關就能「自由蓋」！</p>
             </div>
           </section>
 

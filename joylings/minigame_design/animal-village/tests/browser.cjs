@@ -143,6 +143,71 @@ async function student(context, url) {
   console.log('通過學生十關、逐關解鎖、讀檔、回玩、拖曳、退一步、重來和自由蓋');
 }
 
+async function migration(browser,url) {
+  const context=await browser.newContext({reducedMotion:'reduce'});
+  const p=await visit(context,url);
+  async function loadOld(current,passed,layouts){
+    const old={current,done:levels.map((_,i)=>i<passed),layouts};
+    await p.evaluate(state=>{
+      localStorage.removeItem('animal-village-v3');
+      localStorage.removeItem('animal-village-v2');
+      localStorage.setItem('animal-village-v1',JSON.stringify(state));
+    },old);
+    await p.reload();
+    const [original,updated]=await p.evaluate(()=>['v1','v3'].map(version=>
+      JSON.parse(localStorage.getItem('animal-village-'+version))));
+    assert.deepEqual(original,old);
+    assert.equal(updated.done.filter(Boolean).length,passed<=6 ? passed : passed-1);
+    return updated;
+  }
+  // 換題不沿用舊擺法，舊版未過第八關的學生不可跳過新第七關。
+  const first=await loadOld(7,7,{4:{rabbit:5},5:{rabbit:7},6:{rabbit:9},7:{rabbit:6}});
+  await board(p,7);
+  assert.deepEqual(first.layouts,{4:{rabbit:5}});
+  await menu(p,7,false);
+  for(const old of [8,9,10]){
+    const puzzle=levels[old-2], pos=puzzle.eg[0];
+    await loadOld(old,old-1,{[old]:{rabbit:pos}});
+    await board(p,old-1);
+    assert.equal(await guest(p,pos),'rabbit');
+    await p.click('#reset');
+    await p.reload();
+    assert.ok(!await guest(p,pos));
+  }
+  const free={...levels[8].land,...Object.fromEntries(Object.keys(levels[8].wish).map((k,i)=>[k,levels[8].eg[i]]))};
+  const all=await loadOld('free',10,{free});
+  await board(p,10);
+  assert.equal(all.done[9],false);
+  await menu(p,10,false);
+  await p.click('#dismiss');
+  await solve(p,10);
+  await p.click(action('extra'));
+  assert.equal(await guest(p,free.rabbit),'rabbit');
+  assert.equal(await p.locator('[data-guest="koala"]').count(),1);
+
+  // 七戶版的第十關和八戶版不同，不能沿用舊答案，其他九關仍可回玩。
+  const preview={current:10,done:Array(10).fill(true),layouts:{9:{bear:1},10:{frog:18},free}};
+  await p.evaluate(state=>{
+    localStorage.removeItem('animal-village-v3');
+    localStorage.setItem('animal-village-v2',JSON.stringify(state));
+  },preview);
+  await p.reload();
+  await board(p,10);
+  assert.ok(!await guest(p,18));
+  const upgraded=await p.evaluate(()=>JSON.parse(localStorage.getItem('animal-village-v3')));
+  assert.deepEqual(upgraded.done,[...Array(9).fill(true),false]);
+  assert.deepEqual(upgraded.layouts[9],preview.layouts[9]);
+  assert.ok(!Object.values(free).includes(upgraded.layouts.free.koala));
+  assert.deepEqual(upgraded.layouts.free,{...free,koala:upgraded.layouts.free.koala});
+  await menu(p,10,false);
+  await p.click('#dismiss');
+  await solve(p,10);
+  await p.click(action('extra'));
+  assert.equal(await guest(p,upgraded.layouts.free.koala),'koala');
+  await context.close();
+  console.log('通過舊存檔關卡對應、自由蓋保留和新第十關解鎖測試');
+}
+
 async function offline(browser) {
   const html = build();
   const context = await browser.newContext({
@@ -179,6 +244,7 @@ async function main() {
     const context = await browser.newContext({ viewport: { width: 800, height: 600 }, reducedMotion: 'reduce' });
     await teacher(context, guide.href);
     await student(context, url);
+    await migration(browser,url);
     if (server) await offline(browser);
     assert.deepEqual(errors, []);
     console.log('測試完成', url);

@@ -37,34 +37,25 @@
       },
       eg:[5,3,2,1]
     },
-    // 5. 狐狸加入。熊和狐狸共用蘋果樹，貓想住在兔子和熊之間。
+    // 5. 狐狸加入。熊和青蛙都要靠近狐狸，貓要把兔子和熊連起來。
     {
-      n:4, land:{carrot:3,tree:6,pond:13},
-      wish:{
-        rabbit:['carrot'], bear:['tree'], frog:['pond'],
-        cat:['rabbit','bear'], fox:['tree','frog']
-      },
-      eg:[7,10,9,11,5]
-    },
-    // 6. 先找能同時靠近熊和青蛙的狐狸，再接上貓與兔子。
-    {
-      n:4, land:{carrot:13,tree:10,pond:7,flower:1},
+      n:4, land:{carrot:1,tree:11,pond:14,flower:8},
       wish:{
         rabbit:['carrot','cat'], bear:['tree','fox'], frog:['pond','fox'],
         cat:['bear'], fox:['flower']
       },
-      eg:[9,6,3,5,2]
+      eg:[2,10,13,6,9]
     },
-    // 7. 熊貓加入。順著動物的願望，可以把六間房子連成一圈。
+    // 6. 熊貓加入。先讓熊、熊貓、貓與狐狸圍成方塊，再找兔子和青蛙的位置。
     {
-      n:5, land:{carrot:1,tree:9,pond:17,flower:14},
+      n:4, land:{carrot:4,tree:10,pond:13,flower:3},
       wish:{
-        rabbit:['carrot','panda'], bear:['tree','cat'], frog:['pond','fox'],
-        cat:['rabbit'], fox:['flower','bear'], panda:['frog']
+        rabbit:['carrot','cat'], bear:['tree','panda'], frog:['pond','panda'],
+        cat:['fox'], fox:['flower','bear'], panda:['cat']
       },
-      eg:[6,8,12,7,13,11]
+      eg:[0,6,9,1,2,5]
     },
-    // 8. 四隻動物要住在熊貓旁邊，得替牠預留四面都能蓋家的空地。
+    // 7. 四隻動物要住在熊貓旁邊，得替牠預留四面都能蓋家的空地。
     {
       n:5, land:{carrot:10,tree:17,pond:2,flower:8},
       wish:{
@@ -73,7 +64,7 @@
       },
       eg:[5,12,1,11,7,6]
     },
-    // 9. 小雞加入。熊一邊靠樹，另外三邊都要留給動物。
+    // 8. 小雞加入。熊一邊靠樹，另外三邊都要留給動物。
     {
       n:5, land:{carrot:18,tree:6,pond:4,flower:14},
       wish:{
@@ -82,7 +73,7 @@
       },
       eg:[13,7,3,8,9,12,2]
     },
-    // 10. 先找青蛙、狐狸、熊貓、小雞能圍出的方塊，再檢查兩邊要接的鄰居。
+    // 9. 先找青蛙、狐狸、熊貓、小雞能圍出的方塊，再檢查兩邊要接的鄰居。
     {
       n:5, land:{carrot:10,tree:2,pond:8,flower:17},
       wish:{
@@ -90,6 +81,15 @@
         cat:['panda','rabbit'], fox:['flower','frog'], panda:['fox'], chick:['frog','panda']
       },
       eg:[15,1,7,16,12,11,6]
+    },
+    // 10. 貓的三面要留給青蛙、熊貓與小雞，熊貓還要透過無尾熊接到兔子。
+    {
+      n:5, land:{carrot:13,tree:22,pond:11,flower:2},
+      wish:{
+        rabbit:['carrot','bear'], bear:['tree'], frog:['pond'], cat:['panda','frog'],
+        fox:['flower','frog'], panda:['koala'], chick:['cat'], koala:['rabbit']
+      },
+      eg:[18,23,6,7,1,12,8,17]
     }
   ];
 
