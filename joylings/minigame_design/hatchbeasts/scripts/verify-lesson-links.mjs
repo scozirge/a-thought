@@ -11,6 +11,7 @@ export function verifyLessonLinks(html) {
     ['twelfth-course', '第 12 週課程', 'https://scozirge.github.io/friend-lens/'],
     ['thirteenth-course', '第 13 週課程', 'https://scozirge.github.io/island-rally/'],
     ['fourteenth-course', '第 14 週課程', 'https://scozirge.github.io/aurora-slide/'],
+    ['fifteenth-course', '第 15 週課程', 'https://scozirge.github.io/animal-village/'],
   ];
   let previous = -1;
   for (const [id, heading, url] of weeks) {

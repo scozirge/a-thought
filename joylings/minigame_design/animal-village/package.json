@@ -1,0 +1,11 @@
+{
+  "name":"animal-village",
+  "version":"1.0.0",
+  "private":true,
+  "scripts":{
+    "start":"node tools.cjs",
+    "build":"node tools.cjs build",
+    "test":"node tests/levels.cjs",
+    "test:browser":"node tests/browser.cjs"
+  }
+}

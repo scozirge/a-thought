@@ -8,7 +8,7 @@
 
 [第二次課程：紅藍槍戰](https://scozirge.github.io/classroom/red-blue-battle/)：四個簡單的課堂提問，答案範例可展開／收起，附 [最新版紅藍槍戰遊戲](https://scozirge.github.io/a-thought/rivals/?v=bot-aim-respawn-20261001) 連結，支援手機觸控與鍵盤滑鼠。手機瞄準點一下開啟、再點一下關閉，可邊瞄準邊射擊；所有版本皆已移除跳躍與滑行。
 
-[課程清單與設計單](docs/課程清單.md)：目前進度、前十四堂課程入口，以及第一堂 60 分鐘的遊戲開發體驗與設計單。
+[課程清單與設計單](docs/課程清單.md)收錄目前進度、前十五堂課程入口，以及第一堂 60 分鐘的遊戲開發體驗與設計單。
 
 [跨領域教師提問庫](docs/教師提問庫.md)：12 個面向、48 個探索問題，附選項組合的計算說明及第一課可直接使用的八個主問句。
 
@@ -17,6 +17,8 @@
 [第四次課程：合作挑戰遊戲](https://scozirge.github.io/classroom/#fourth-course) · [Unity 遊戲](https://scozirge.github.io/a-thought/puzzle-party/)：貼紙工廠、帶企鵝回家各 20 關。老師開房，學生選房加入；雙方填寫組別名稱，學生依加入順序自動編為第 1～3 組。
 
 [第五次課程：女巫的藥水訂單](https://scozirge.github.io/classroom/#fifth-course) · [月見藥水舖單機 H5](https://scozirge.github.io/a-thought/witch-potions/)：十關、十位不同客人，使用 2～5 個無刻度量杯。第一關直接裝杯入鍋，第 5 關起進階，最後三關挑戰；支援大字圖像介面、撤回、提示與進度保存。兩人可共用一台電腦輪流操作。
+
+[第十五週課程・動物村莊設計師](https://scozirge.github.io/classroom/#fifteenth-course) · [開始遊戲](https://scozirge.github.io/animal-village/)。單機 10 關。看動物的願望，把家蓋在喜歡的景物或朋友旁邊。通過第十關後就能「自由蓋」。
 
 [第十四週課程・聖誕送禮](https://scozirge.github.io/classroom/#fourteenth-course) · [開始遊戲](https://scozirge.github.io/aurora-slide/)。單機 10 關。企鵝直線滑，北極熊一次走 1 格。第七關先練習讓北極熊幫雪橇停下，第八關練習轉彎，第九關起企鵝和北極熊一起幫忙。
 
@@ -64,13 +66,15 @@ npm test
 
 ## 課堂短網址發布
 
-[網站首頁](https://scozirge.github.io/) 會直接進入[課堂目錄](https://scozirge.github.io/classroom/)。課程依第一至第十四堂排列，復盤跟在對應課程後。原本 `/a-thought/hatchbeasts/classroom/` 入口仍保留。
+[網站首頁](https://scozirge.github.io/) 會直接進入[課堂目錄](https://scozirge.github.io/classroom/)。課程依第一至第十五堂排列，復盤跟在對應課程後。原本 `/a-thought/hatchbeasts/classroom/` 入口仍保留。
 
 執行 `npm run build:classroom-site`，輸出 `dist/classroom-site/`；將內容發布到 `scozirge/scozirge.github.io` 的 `main` 分支根目錄，Pages 來源為 `main` 的 `/`。此輸出使用根路徑，教材內返回目錄及各課連結維持 `/classroom/`；遊戲入口繼續指向既有的公開遊戲。`npm run build:h5` 仍建置原本 `/a-thought/hatchbeasts` 前綴版本。
 
 第八週《小小工程師》改由同一站台的 `/little-engineer/` 發布。更新課程目錄時，須保留站台既有的 `little-engineer/` 遊戲檔案；其建置與發布方式見 `../shape-studio/README.md`。
 
 第十四週《聖誕送禮》使用同站的 `/aurora-slide/`。更新目錄時保留各遊戲資料夾。遊戲輸出與驗證方式見 [聖誕送禮說明](../aurora-slide/README.md)。
+
+第十五週《動物村莊設計師》使用同站的 `/animal-village/`。發布後請從目錄頂端的第一個遊戲按鈕和第十五週課程卡分別開啟，確認兩處都進入學生版。
 
 ## H5 發布（GitHub Pages）
 

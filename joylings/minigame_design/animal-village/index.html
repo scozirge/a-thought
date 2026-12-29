@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#88d9dc">
+  <title>動物村莊設計師</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M7 22v20h12V30h10v12h12V22' fill='%23ffda91' stroke='%23192b42' stroke-width='3'/%3E%3Cpath d='M3 22 24 4l21 18-5 5L24 13 8 27Z' fill='%23ea5e41' stroke='%23192b42' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="village.css">
+</head>
+<body>
+  <main>
+    <div id="console">
+      <header id="bar">
+        <button class="control" id="levels" aria-haspopup="dialog">第 1 關</button>
+        <div id="goal"></div>
+        <div class="tools">
+          <button class="control" id="undo" title="退一步" aria-label="退一步" disabled></button>
+          <button class="control" id="reset" title="重來" aria-label="重來"></button>
+        </div>
+      </header>
+      <div id="play"></div>
+    </div>
+    <p id="storage" hidden>這一頁關閉後，進度會消失。</p>
+    <aside id="teacher" hidden></aside>
+  </main>
+  <output id="toast" role="status" hidden></output>
+  <dialog id="popup" aria-labelledby="pop-title">
+    <button class="control" id="dismiss" title="關閉" aria-label="關閉"></button>
+    <div id="pop-body"></div>
+  </dialog>
+  <script src="art.js"></script>
+  <script src="levels.js"></script>
+  <script src="village.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
-import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, Sparkles, FlaskConical, Flashlight, Gamepad2, Gift, Music2, PencilRuler, Sprout } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ClipboardList, Crosshair, Sparkles, FlaskConical, Flashlight, Gamepad2, Gift, Music2, PawPrint, PencilRuler, Sprout } from 'lucide-react';
 import { assetUrl } from '@/lib/assets';
-import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL, FRIEND_LENS_PUBLIC_URL, ISLAND_RALLY_PUBLIC_URL, AURORA_SLIDE_PUBLIC_URL } from '@/lib/release';
+import { PUZZLE_PARTY_PUBLIC_URL, GAME_PUBLIC_URL, GAME_VERSION, RED_BLUE_GAME_PUBLIC_URL, WITCH_POTIONS_PUBLIC_URL, WOOD_EXIT_PUBLIC_URL, NEON_IMPACT_PUBLIC_URL, TOGETHER_ONLINE_PUBLIC_URL, LITTLE_ENGINEER_PUBLIC_URL, GARDEN_GUARD_PUBLIC_URL, MIST_MANOR_PUBLIC_URL, FRIEND_LENS_PUBLIC_URL, ISLAND_RALLY_PUBLIC_URL, AURORA_SLIDE_PUBLIC_URL, ANIMAL_VILLAGE_PUBLIC_URL } from '@/lib/release';
 import { CourseHeader, UnitIcon } from './course-ui';
 import { activities, potionChallenges, potionRetrospective, puzzlePartyRetrospective, redBlueQuestions, units } from './course-data';
 import weaponQuestions from './red-blue-battle/weapon-questions.json';
@@ -18,6 +18,11 @@ export default function ClassroomHome() {
               遊戲<span className="crayon-underline">設計</span>
             </h1>
             <div className="catalog-actions">
+              <a className="course-button" href={ANIMAL_VILLAGE_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+                <PawPrint size={20} aria-hidden="true" />
+                玩動物村莊設計師
+                <ArrowUpRight size={18} aria-hidden="true" />
+              </a>
               <a className="course-button" href={AURORA_SLIDE_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
                 <Gift size={20} aria-hidden="true" />
                 玩聖誕送禮
@@ -533,6 +538,18 @@ export default function ClassroomHome() {
             </a>
             <div className="activity-content">
               <p className="catalog-question-context">企鵝直線滑，北極熊一次走 1 格。讓牠們站在哪裡，雪橇才會停在小屋？一人先猜，一人點箭頭，過關後換手。第 10 關試試看，能用 10 步送到禮物嗎？</p>
+            </div>
+          </section>
+
+          <section className="fifteenth-course" id="fifteenth-course" aria-labelledby="fifteenth-course-title">
+            <h2 id="fifteenth-course-title">第 15 週課程</h2>
+            <a className="unit-card card-peach" href={ANIMAL_VILLAGE_PUBLIC_URL} target="_blank" rel="noopener noreferrer">
+              <span className="unit-icon tint-peach"><PawPrint size={28} aria-hidden="true" /></span>
+              <span className="sixth-game-copy"><span className="unit-title">動物村莊設計師</span><span className="unit-meta">單機 10 關</span></span>
+              <ArrowUpRight size={22} aria-hidden="true" />
+            </a>
+            <div className="activity-content">
+              <p className="catalog-question-context">上下左右才算鄰居。哪一格能同時滿足兩個願望？一人看願望找位置，一人點動物、點草地蓋家，過關後換手。第 10 關過關後就能「自由蓋」！</p>
             </div>
           </section>
 
