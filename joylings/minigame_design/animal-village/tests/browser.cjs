@@ -153,7 +153,13 @@ async function student(context, url) {
       await p.click(level(n));
     }
     await solve(p, n);
-    if (n < 10) await p.click(action('next'));
+    if (n === 1) {
+      await p.click('#dismiss');
+      await p.click(recall('rabbit'));
+      assert.ok(!await guest(p, levels[0].eg[0]));
+      assert.equal(await guest(p, levels[0].eg[1]), 'bear');
+      await p.click('#goal [data-do="next"]');
+    } else if (n < 10) await p.click(action('next'));
   }
   await creative(p);
   await menu(p, 10, true);
@@ -250,6 +256,14 @@ async function offline(browser) {
     viewport: { width: 390, height: 844 }, reducedMotion: 'reduce',
     hasTouch: true, isMobile: true, offline: true
   });
+  const web = await visit(context, pathToFileURL(html.web).href);
+  const assets = await web.locator('script[src],link[rel="stylesheet"]').evaluateAll(
+    nodes => nodes.map(el => el.src || el.href));
+  for (const file of ['village.js', 'village.css', 'app.js']) {
+    const asset = assets.map(url => new URL(url)).find(url => url.pathname.endsWith('/' + file));
+    assert.ok(asset?.searchParams.get('v'), file + ' 需要版本參數，避免沿用舊快取');
+  }
+  await web.close();
   const normal = await visit(context, pathToFileURL(html.student).href);
   await board(normal, 1);
   await normal.tap(place(levels[0].eg[0]));

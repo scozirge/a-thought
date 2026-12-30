@@ -18,7 +18,7 @@
 
 [第五次課程：女巫的藥水訂單](https://scozirge.github.io/classroom/#fifth-course) · [月見藥水舖單機 H5](https://scozirge.github.io/a-thought/witch-potions/)：十關、十位不同客人，使用 2～5 個無刻度量杯。第一關直接裝杯入鍋，第 5 關起進階，最後三關挑戰；支援大字圖像介面、撤回、提示與進度保存。兩人可共用一台電腦輪流操作。
 
-[第十五週課程・動物村莊設計師](https://scozirge.github.io/classroom/#fifteenth-course) · [開始遊戲](https://scozirge.github.io/animal-village/) · [老師答案版](https://scozirge.github.io/animal-village/?tip=true)。單機 10 關。看動物的願望，把家蓋在喜歡的景物或朋友旁邊。第十關要幫無尾熊和七位朋友找到家，過關後就能「自由蓋」。
+[第十五週課程・動物村莊設計師](https://scozirge.github.io/classroom/#fifteenth-course) · [開始遊戲](https://scozirge.github.io/animal-village/?v=recall-2) · [老師答案版](https://scozirge.github.io/animal-village/?tip=true&v=recall-2)。單機 10 關。看動物的願望，把家蓋在喜歡的景物或朋友旁邊。第十關要幫無尾熊和七位朋友找到家，過關後就能「自由蓋」。
 
 [第十四週課程・聖誕送禮](https://scozirge.github.io/classroom/#fourteenth-course) · [開始遊戲](https://scozirge.github.io/aurora-slide/)。單機 10 關。企鵝直線滑，北極熊一次走 1 格。第七關先練習讓北極熊幫雪橇停下，第八關練習轉彎，第九關起企鵝和北極熊一起幫忙。
 

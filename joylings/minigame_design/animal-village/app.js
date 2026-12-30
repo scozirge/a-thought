@@ -149,7 +149,7 @@
     document.title='動物村莊設計師 · '+label;
     $('goal').className='hint';
     game=window.mountVillage(play,puzzle,{
-      hint:text=>{ $('goal').textContent=text; },
+      hint:text=>{ if(!finished) $('goal').textContent=text; },
       undo:ok=>{ $('undo').disabled=!ok; },
       save:loc=>{ layouts[k]=loc; save(); },
       toast, win
@@ -161,6 +161,12 @@
   }
   $('levels').onclick=menu;
   $('dismiss').onclick=()=>popup.close();
+  // 關掉過關視窗後仍可調整村莊，保留已解鎖的關卡和前往下一關的按鈕。
+  popup.addEventListener('close',()=>{
+    if(!finished || popup.open) return;
+    play.inert=false;
+    game.resume();
+  });
   $('undo').onclick=()=>game.undo();
   $('reset').onclick=()=>start(current,true);
   function action(e) {

@@ -1,6 +1,6 @@
 # 動物村莊設計師
 
-[第十五週課程](https://scozirge.github.io/classroom/#fifteenth-course) · [學生版](https://scozirge.github.io/animal-village/) · [老師版](https://scozirge.github.io/animal-village/?tip=true)
+[第十五週課程](https://scozirge.github.io/classroom/#fifteenth-course) · [學生版](https://scozirge.github.io/animal-village/?v=recall-2) · [老師版](https://scozirge.github.io/animal-village/?tip=true&v=recall-2)
 
 看動物旁邊的小圖，點動物再點草地蓋家。只有上下左右緊鄰的四格算鄰居。也可以直接把動物拖到草地上，或把兩間房子交換。愛心全部亮起時，空地會開花。
 
@@ -8,6 +8,7 @@
 
 - 學生從第一關開始，逐關解鎖。點左上角可回玩已開放的關卡，右上角可退一步或重新開始這一關。
 - 動物入住後，點清單右側的「撤回」就能單獨收回牠。再點空地就能重新蓋家，也能按「退一步」把牠放回原位。「自由蓋」也能這樣操作。
+- 關掉過關視窗後也能撤回動物，已通過的關卡和「下一關」或「自由蓋」按鈕都會保留。
 - 完成十關會開放「自由蓋」。試著搬動花、蘋果樹、胡蘿蔔和池塘，換一個布局讓所有動物住得開心。
 - 兩人共用電腦時，一人指出某隻動物可能住的幾格，另一人選一格試蓋，過關後換手。
 - 在網址加上 `?tip=true` 開啟老師版，可直接選關或自由蓋。往下捲就能看到一種解答。這個參數用來切換課堂顯示，無需登入。
@@ -37,4 +38,4 @@
 - `npm test` 依照願望和棋盤位置搜尋全部合法配置，檢查解數及老師版示例。
 - `npm run test:browser` 用 Playwright 和 Chrome 檢查十關、選關、讀檔、手機觸控、自由蓋與離線版。可用 `PLAYWRIGHT_PATH` 指向既有 Playwright 模組，`CHROME_PATH` 指定瀏覽器。設定 `VILLAGE_URL` 可改為測試指定站台。
 - `npm run build` 產生 `dist/動物村莊設計師.html`、`dist/動物村莊設計師-老師版.html` 和 `dist/h5/`。兩個 HTML 檔案皆可單獨複製到教室電腦。
-- 將 `dist/h5/` 的內容發布到 `scozirge/scozirge.github.io` 的 `main` 分支 `animal-village/`。更新課程目錄時依 [Hatchbeasts 發布說明](../hatchbeasts/README.md) 建置，保留既有各遊戲。驗證首頁遊戲按鈕、第十五週課程卡及老師版。
+- 將 `dist/h5/` 的內容發布到 `scozirge/scozirge.github.io` 的 `main` 分支 `animal-village/`，包含建置時自動為程式和樣式加上版本的 `index.html`。更新課程目錄時依 [Hatchbeasts 發布說明](../hatchbeasts/README.md) 建置，保留既有各遊戲。驗證首頁遊戲按鈕、第十五週課程卡及老師版。

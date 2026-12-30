@@ -191,6 +191,12 @@
     if(!free && allHappy()) { loc={...land}; pick=people[0]; }
     draw();
     return {
+      resume(){
+        if(!won) return;
+        won=false;
+        view.classList.remove('vg-won');
+        draw();
+      },
       undo(){
         if(won||!undoStack.length)return;
         cancel();
