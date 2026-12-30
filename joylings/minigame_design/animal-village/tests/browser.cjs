@@ -9,6 +9,7 @@ const levels = require('../levels.js');
 
 const errors = [];
 const pick = id => `[data-vg-pick="${id}"]`;
+const recall = id => `button[data-vg-recall="${id}"]`;
 const place = pos => `[data-vg-place="${pos}"]`;
 const level = n => `#popup [data-level="${n}"]`;
 const action = name => `#popup [data-do="${name}"]`;
@@ -56,9 +57,10 @@ async function solve(p, n, method = 'click') {
 }
 
 async function practice(p) {
-  const id = Object.keys(levels[0].wish)[0];
-  const pos = levels[0].eg[0];
+  const [id, other] = Object.keys(levels[0].wish);
+  const [pos, next] = levels[0].eg;
   assert.ok(await p.isDisabled('#undo'));
+  assert.equal(await p.locator('[data-vg-recall]:visible').count(), 0);
   await p.locator(pick(id)).dragTo(p.locator(place(pos)));
   assert.equal(await guest(p, pos), id);
   await p.click('#undo');
@@ -66,6 +68,17 @@ async function practice(p) {
   await p.click(pick(id));
   await p.click(place(pos));
   assert.equal(await guest(p, pos), id);
+  await p.click(pick(other));
+  await p.click(place(next));
+  // 撤回先放的動物，後放的鄰居留在原位。
+  await p.click(recall(id));
+  assert.ok(!await guest(p, pos));
+  assert.equal(await guest(p, next), other);
+  assert.ok(!await p.isVisible(recall(id)));
+  assert.equal(await p.getAttribute(pick(id), 'aria-pressed'), 'true');
+  await p.click('#undo');
+  assert.equal(await guest(p, pos), id);
+  assert.ok(await p.isVisible(recall(id)));
   await p.click('#reset');
   assert.ok(!await guest(p, pos));
   assert.ok(await p.isDisabled('#undo'));
@@ -95,7 +108,9 @@ async function teacher(context, url) {
   await menu(p, 10, true);
   await p.click(level(10));
   await board(p, 10, true);
-  for (const [width, height] of [[320,568],[390,844],[800,600],[1366,768],[1600,1200]]) {
+  await p.click(pick('rabbit'));
+  await p.click(place(levels[9].eg[0]));
+  for (const [width, height] of [[320,568],[390,844],[681,530],[800,600],[1366,768],[1600,1200]]) {
     await p.setViewportSize({ width, height });
     const layout = await p.evaluate(() => ({
       width: document.documentElement.scrollWidth,
@@ -106,10 +121,18 @@ async function teacher(context, url) {
     assert.ok(layout.width <= width, `${width} 寬時出現橫向捲軸`);
     if (width >= 800) assert.ok(layout.bottom <= height + 1, `${width} × ${height} 看不完棋盤`);
     assert.deepEqual(layout.small, [], `${width} 寬時按鈕不足 48px`);
+    const face = await p.locator(pick('rabbit') + ' .vg-friend').boundingBox();
+    const button = await p.locator(recall('rabbit')).boundingBox();
+    assert.ok(button.width >= 48 && button.x >= face.x + face.width,
+      `${width} 寬時撤回按鈕太窄或蓋住動物`);
+    const panel = await p.locator('.vg-right').boundingBox();
+    const last = await p.locator(pick('koala')).boundingBox();
+    assert.ok(last.y + last.height <= panel.y + panel.height, `${width} 寬時無尾熊超出清單`);
   }
+  await p.click(recall('rabbit'));
   await solve(p, 10);
   await p.close();
-  console.log('通過老師版直接選關、解答及五種視窗尺寸');
+  console.log('通過老師版直接選關、解答及六種視窗尺寸');
 }
 
 async function student(context, url) {
@@ -139,8 +162,21 @@ async function student(context, url) {
   await board(p, 1);
   await menu(p, 10, true);
   await creative(p);
+  const koalaPos = levels[9].eg[Object.keys(levels[9].wish).indexOf('koala')];
+  await p.click(recall('koala'));
+  await p.reload();
+  assert.ok(!await guest(p, koalaPos));
+  assert.ok(!await p.isVisible(recall('koala')));
+  assert.equal(await guest(p, levels[9].eg[0]), 'rabbit');
+  // 收回的動物沒有舊位置可供交換，拖到景物上不能讓景物消失。
+  const tree = levels[9].land.tree;
+  await p.locator(pick('koala')).dragTo(p.locator(place(tree)));
+  assert.equal(await guest(p, tree), 'tree');
+  assert.ok(!await p.isVisible(recall('koala')));
+  await p.click(place(koalaPos));
+  assert.equal(await guest(p, koalaPos), 'koala');
   await p.close();
-  console.log('通過學生十關、逐關解鎖、讀檔、回玩、拖曳、退一步、重來和自由蓋');
+  console.log('通過學生十關、逐關解鎖、讀檔、回玩、拖曳、撤回、退一步、重來和自由蓋');
 }
 
 async function migration(browser,url) {
@@ -216,6 +252,9 @@ async function offline(browser) {
   });
   const normal = await visit(context, pathToFileURL(html.student).href);
   await board(normal, 1);
+  await normal.tap(place(levels[0].eg[0]));
+  await normal.tap(recall('rabbit'));
+  assert.ok(!await guest(normal, levels[0].eg[0]));
   await solve(normal, 1, 'tap');
   await normal.tap(action('next'));
   await board(normal, 2);

@@ -17,7 +17,8 @@
       const positions=free ? {} : {...land};
       for(const id of free ? pieces : people) {
         const cell=saved[id];
-        if(cell===undefined && !free) continue;
+        // 自由蓋也能撤回動物，景物則一定要留在棋盤上。
+        if(cell===undefined && wish[id]) continue;
         if(!Number.isInteger(cell) || cell<0 || cell>=n*n || Object.values(positions).includes(cell)) return fallback;
         positions[id]=cell;
       }
@@ -36,11 +37,14 @@
       </div>
       <section class="vg-right" aria-label="動物喜歡的鄰居">
         <h2>${diagram}上下左右當鄰居</h2>
-        <div class="vg-rows">${people.map(k=>`<button class="vg-row" data-vg-pick="${k}">
-          <span class="vg-friend">${art[k]}</span>
-          <span class="vg-bubble">${wish[k].map(t=>`<span class="vg-want">${art[t]}<span>${check}</span></span>`).join('')}</span>
-          <span class="vg-heart">${heart}</span>
-        </button>`).join('')}</div>
+        <div class="vg-rows">${people.map(k=>`<div class="vg-entry">
+          <button class="vg-row" data-vg-pick="${k}">
+            <span class="vg-friend">${art[k]}</span>
+            <span class="vg-bubble">${wish[k].map(t=>`<span class="vg-want">${art[t]}<span>${check}</span></span>`).join('')}</span>
+            <span class="vg-heart">${heart}</span>
+          </button>
+          <button class="vg-recall" data-vg-recall="${k}" aria-label="撤回${names[k]}" hidden>撤回</button>
+        </div>`).join('')}</div>
       </section>
     </div>`;
     const view=root.firstElementChild;
@@ -65,6 +69,7 @@
         const k=row.dataset.vgPick, ok=happy(k), placed=k in loc;
         const desc=wish[k].map(t=>names[t]+(met(k,t)?'已靠近':'')).join('、');
         row.setAttribute('aria-label',names[k]+(placed?'，第 '+coords(loc[k]):'，還沒蓋家')+'，想靠近'+desc);
+        row.parentElement.querySelector('.vg-recall').hidden=!placed || won;
         row.classList.toggle('vg-happy',ok);
         row.querySelectorAll('.vg-want').forEach((el,i)=>el.classList.toggle('vg-met',met(k,wish[k][i])));
       }
@@ -84,10 +89,22 @@
       }
       select(pick);
     }
+    function recall(id){
+      if(won || drag || !(id in loc)) return;
+      ui.toast('');
+      undoStack.push({loc,pick});
+      loc={...loc};
+      delete loc[id];
+      pick=id;
+      draw();
+      ui.save(loc);
+      view.querySelector('[data-vg-pick][aria-pressed=true]').focus({preventScroll:true});
+    }
     function put(id,i){
       if(won||!id||loc[id]===i) return;
       ui.toast('');
       const old=guest(i), from=loc[id];
+      if(from===undefined && old && !wish[old]) return;
       undoStack.push({loc,pick:people.every(k=>k in loc)?null:id});
       loc={...loc,[id]:i};
       if(old) {
@@ -165,6 +182,8 @@
     view.addEventListener('pointercancel',cancel);
     view.addEventListener('lostpointercapture',cancel);
     view.addEventListener('click',e=>{
+      const button=e.target.closest('[data-vg-recall]');
+      if(button) return recall(button.dataset.vgRecall);
       const source=targetAt(e.target);
       if(source && !(fromDrag && e.detail)) tap(source);
       fromDrag=false;
